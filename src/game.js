@@ -24,7 +24,8 @@ export class Game {
    * @param {object|null} o.input
    * @param {boolean} o.demo    attract mode (no sounds, no HUD prompts)
    */
-  constructor({ def, localIdx = 0, net = null, bots = [false, false], names = ['P1', 'P2'], input = null, demo = false, onEvent = () => {} }) {
+  constructor({ def, localIdx = 0, net = null, bots = [false, false], names = ['P1', 'P2'], input = null, demo = false, round = 0, onEvent = () => {} }) {
+    this.round = round;
     this.def = def;
     this.lv = parseLevel(def);
     this.world = new World(this.lv);
@@ -50,6 +51,8 @@ export class Game {
     this.scores = [0, 0];
     this.deaths = 0;
     this.goalT = 0;
+    this.slowmo = 0;
+    this.hurtFlash = 0;
     this.winner = -1;
     this.buttonState = this.lv.buttons.map(() => false);
     this.cubes = this.lv.cubes.map((c, i) => ({ i, spawn: { ...c }, body: { x: c.x, y: c.y, w: CUBE_S, h: CUBE_S, vx: 0, vy: 0, onGround: false }, heldBy: -1, spawnT: 0 }));
@@ -86,7 +89,8 @@ export class Game {
   banner(text, sub = '', color = '#fff', dur = 2) { this.banners.push({ text, sub, color, dur, t: 0 }); }
   addFeed(text, color) { this.feed.push({ text, color, t: 0 }); if (this.feed.length > 4) this.feed.shift(); }
   sound(name, x, arg) { if (!this.demo) sfx(name, x, arg); }
-  send(msg) { if (this.net) this.net.send(msg); }
+  // Every in-game message carries the round number, so a late message from an old round is ignored.
+  send(msg) { if (this.net) { msg.r = this.round; this.net.send(msg); } }
   canAct() { return this.state === 'play'; }
 
   relink() {
@@ -141,6 +145,7 @@ export class Game {
     for (const f of this.feed) f.t += dt;
     this.feed = this.feed.filter((f) => f.t < 5);
     this.shake *= Math.exp(-10 * dt);
+    this.hurtFlash = Math.max(0, this.hurtFlash - dt);
 
     if (this.net && this.tick % 2 === 0) this.sendState();
     if (this.net && this.isHost && this.cubes.length && this.tick % 4 === 0) {
@@ -375,6 +380,7 @@ export class Game {
     this.particles.burst(q.body.x, q.body.y, '#ffffff', 10, { speed: 260, life: 0.3, size: 2.5 });
     this.particles.burst(q.body.x, q.body.y, q.style.main, 14, { speed: 300, life: 0.45, size: 3, shape: 'shard', g: 600 });
     this.sound('hurt', q.body.x);
+    if (q.idx === this.localIdx && !q.bot && !this.demo) this.hurtFlash = 0.35;
     if (q.hp <= 0) this.kill(q, by, 'bolt');
   }
 
@@ -413,6 +419,7 @@ export class Game {
     if (this.scores[k] >= WIN_SCORE && this.state !== 'over') {
       this.state = 'over';
       this.winner = k;
+      this.slowmo = this.demo ? 0 : 1.4;
       if (!this.demo) {
         const iWon = this.net ? k === this.localIdx : !this.players[k].bot;
         this.banner(`${killer.name} WINS`, `${this.scores[0]} — ${this.scores[1]}`, killer.style.main, 99);
@@ -569,6 +576,7 @@ export class Game {
   }
 
   onNet(m) {
+    if (m.r !== this.round) return;
     const ri = 1 - this.localIdx;
     const rp = this.players[ri];
     switch (m.t) {

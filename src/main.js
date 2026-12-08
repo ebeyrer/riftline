@@ -163,6 +163,7 @@ function startNet(mode, index) {
   s.rematchAsked = false;
   const host = s.role === 'host';
   startGame(levelsFor(mode)[index], {
+    round: s.round,
     localIdx: host ? 0 : 1,
     net: state.net,
     names: host ? [myName(), s.partner] : [s.partner, myName()],
@@ -171,7 +172,8 @@ function startNet(mode, index) {
 
 function hostStart(index) {
   const s = state.session;
-  state.net.send({ t: 'start', mode: s.mode, index });
+  s.round = (s.round || 0) + 1;
+  state.net.send({ t: 'start', mode: s.mode, index, round: s.round });
   startNet(s.mode, index);
 }
 
@@ -197,6 +199,7 @@ function wireNet(net) {
         if (s.role !== 'guest') return;
         if (m.mode === 'coop' && m.index === 0) s.total = { time: 0, deaths: 0 };
         if (!levelsFor(m.mode)[m.index]) return;
+        s.round = m.round;
         startNet(m.mode, m.index);
         break;
       case 'pong':
@@ -333,6 +336,12 @@ function frame(now) {
   const g = state.game;
   const sim = g || state.demo;
   const frozen = g && state.paused && !state.net;
+  if (g && g.slowmo > 0) {
+    // Final blow plays in slow motion. Only the leftover real time is scaled.
+    g.slowmo -= dt;
+    acc -= dt * 0.7;
+    if (acc < 0) acc = 0;
+  }
   let steps = 0;
   while (acc >= STEP && steps < 6) {
     if (!frozen) sim.update(STEP);

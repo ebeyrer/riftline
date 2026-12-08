@@ -658,6 +658,23 @@ export class Renderer {
       ctx.fillText(`${formatTime(game.time)}   ·   deaths ${game.deaths}`, WORLD_W / 2, 44);
     }
 
+    // red edge flash when the local player is hit
+    if (game.hurtFlash > 0) {
+      const v = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, WORLD_H * 0.35, WORLD_W / 2, WORLD_H / 2, WORLD_W * 0.7);
+      v.addColorStop(0, 'rgba(255,40,70,0)');
+      v.addColorStop(1, `rgba(255,40,70,${(game.hurtFlash / 0.35) * 0.45})`);
+      ctx.fillStyle = v;
+      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    }
+
+    // co-op: keep the chamber hint on screen after its banner fades
+    if (game.mode === 'coop' && game.lv.hint && game.time > 5 && game.state === 'play') {
+      ctx.textAlign = 'center';
+      ctx.font = '500 12px ui-sans-serif, system-ui, sans-serif';
+      ctx.fillStyle = 'rgba(255,226,122,0.55)';
+      ctx.fillText(game.lv.hint, WORLD_W / 2, WORLD_H - 12);
+    }
+
     // kill feed
     ctx.textAlign = 'left';
     ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
