@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RIFTLINE — 2-player rift duels and co-op</title>
+  <meta name="description" content="A 2-player online game about shooting rifts through space. Duel a friend or solve co-op chambers together. No install, no account." />
+  <meta property="og:title" content="RIFTLINE" />
+  <meta property="og:description" content="Two players. Two rifts each. Momentum is conserved." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="menu" class="screen">
+    <div class="panel menu-panel">
+      <div class="logo">
+        <span class="logo-a">RIFT</span><span class="logo-b">LINE</span>
+      </div>
+      <p class="tagline">Two players. Two rifts each. Momentum is conserved.</p>
+
+      <label class="field">
+        <span>Your name</span>
+        <input id="name" maxlength="12" autocomplete="off" spellcheck="false" />
+      </label>
+
+      <section class="card">
+        <header><h2>Duel</h2><span class="tag">1 v 1 online</span></header>
+        <p>Shoot bolts through your rifts and strike from impossible angles. First to 5.</p>
+        <div class="chips" id="arena-chips"></div>
+        <div class="row">
+          <button class="btn primary" id="host-battle">Host duel</button>
+          <button class="btn" id="train">Practice vs drone</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <header><h2>Co-op</h2><span class="tag">2 players online</span></header>
+        <p>Three test chambers. Hold doors, fling each other, haul cargo. Both reach the exit.</p>
+        <div class="chips" id="level-chips"></div>
+        <div class="row">
+          <button class="btn primary gold" id="host-coop">Host co-op</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <header><h2>Join a friend</h2></header>
+        <div class="row">
+          <input id="join-code" class="code-input" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" />
+          <button class="btn primary" id="join">Join</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="panel help-panel">
+      <h3>Controls</h3>
+      <dl class="keys">
+        <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>Move</dd>
+        <dt><kbd>W</kbd> / <kbd>Space</kbd></dt><dd>Jump</dd>
+        <dt><kbd>Left click</kbd> / <kbd>Q</kbd></dt><dd>Open rift A</dd>
+        <dt><kbd>Right click</kbd> / <kbd>E</kbd></dt><dd>Open rift B</dd>
+        <dt><kbd>F</kbd> / <kbd>Shift</kbd></dt><dd>Fire bolt · grab cube</dd>
+        <dt><kbd>R</kbd></dt><dd>Close your rifts</dd>
+        <dt><kbd>Esc</kbd> · <kbd>M</kbd></dt><dd>Menu · mute</dd>
+      </dl>
+      <h3>Rules of the rift</h3>
+      <ul class="rules">
+        <li>Rifts open only on <b class="pale">pale panels</b>, never on dark alloy.</li>
+        <li>Your two rifts link to each other. Anyone can use anyone's rifts.</li>
+        <li>Speed in = speed out. Fall far into a floor rift to launch high.</li>
+        <li>Bolts travel through rifts too.</li>
+      </ul>
+      <p class="fine">Peer-to-peer over WebRTC. Share the room code or link with one friend.</p>
+    </div>
+  </div>
+
+  <div id="lobby" class="screen hidden">
+    <div class="panel lobby-panel">
+      <div class="lobby-mode" id="lobby-mode">DUEL</div>
+      <div class="lobby-label">Room code</div>
+      <div class="room-code" id="room-code">·····</div>
+      <div class="row center">
+        <button class="btn" id="copy-link">Copy invite link</button>
+        <button class="btn" id="copy-code">Copy code</button>
+      </div>
+      <div class="status" id="lobby-status"><span class="spinner"></span><span id="lobby-text">Opening room…</span></div>
+      <button class="btn ghost" id="lobby-cancel">Cancel</button>
+    </div>
+  </div>
+
+  <div id="overlay" class="screen hidden">
+    <div class="panel overlay-panel">
+      <h2 id="ov-title"></h2>
+      <p id="ov-text"></p>
+      <div class="row center" id="ov-buttons"></div>
+    </div>
+  </div>
+
+  <button id="mute" class="icon-btn" title="Mute (M)" aria-label="Toggle sound"></button>
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>RIFTLINE duo test</title>
+<style>body{margin:0;display:flex;height:100vh;background:#000}iframe{flex:1;border:0;border-right:2px solid #333}</style></head>
+<body><script>
+  const q = new URLSearchParams(location.search);
+  const code = q.get('code') || 'T' + Math.random().toString(36).slice(2, 6).toUpperCase().replace(/[^A-Z0-9]/g,'X');
+  const mode = q.get('mode') || 'battle', level = q.get('level') || '0';
+  const a = document.createElement('iframe'); a.src = `/?host=${mode}&level=${level}&code=${code}&name=Hosty`;
+  document.body.appendChild(a);
+  setTimeout(() => { const b = document.createElement('iframe'); b.src = `/?room=${code}&name=Guesty`; document.body.appendChild(b); }, 2500);
+</script></body></html>

@@ -1,0 +1,56 @@
+// Keyboard + mouse state. Presses are latched until the next snapshot so no tap is lost.
+export class Input {
+  constructor(canvas, renderer) {
+    this.renderer = renderer;
+    this.keys = new Set();
+    this.pressed = new Set();
+    this.mouse = { x: 640, y: 300, cx: 0, cy: 0 };
+    this.enabled = true;
+    const typing = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
+    window.addEventListener('keydown', (e) => {
+      if (typing(e)) return;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      if (!this.keys.has(e.code)) this.pressed.add(e.code);
+      this.keys.add(e.code);
+    });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+    window.addEventListener('blur', () => this.keys.clear());
+    window.addEventListener('mousemove', (e) => { this.mouse.cx = e.clientX; this.mouse.cy = e.clientY; });
+    canvas.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      this.mouse.cx = e.clientX; this.mouse.cy = e.clientY;
+      this.pressed.add('Mouse' + e.button);
+      this.keys.add('Mouse' + e.button);
+    });
+    window.addEventListener('mouseup', (e) => this.keys.delete('Mouse' + e.button));
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  aim() {
+    const w = this.renderer.toWorld(this.mouse.cx, this.mouse.cy);
+    return w;
+  }
+
+  clear() { this.pressed.clear(); }
+
+  snapshot() {
+    const k = (c) => this.keys.has(c);
+    const p = (c) => this.pressed.has(c);
+    const a = this.aim();
+    const s = {
+      left: k('KeyA') || k('ArrowLeft'),
+      right: k('KeyD') || k('ArrowRight'),
+      jump: k('KeyW') || k('Space') || k('ArrowUp'),
+      jumpPressed: p('KeyW') || p('Space') || p('ArrowUp'),
+      portal0: p('Mouse0') || p('KeyQ'),
+      portal1: p('Mouse2') || p('KeyE'),
+      fire: k('KeyF') || k('ShiftLeft') || k('ShiftRight') || k('Mouse1'),
+      grab: p('KeyF') || p('ShiftLeft') || p('ShiftRight') || p('Mouse1'),
+      reset: p('KeyR'),
+      aimX: a.x, aimY: a.y,
+    };
+    if (!this.enabled) Object.assign(s, { left: false, right: false, jump: false, jumpPressed: false, portal0: false, portal1: false, fire: false, grab: false, reset: false });
+    this.pressed.clear();
+    return s;
+  }
+}

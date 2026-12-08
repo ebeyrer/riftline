@@ -1,0 +1,188 @@
+import { TILE, COLS, ROWS, T, PHYS, PORTAL_LEN } from './constants.js';
+
+export class World {
+  constructor(lv) {
+    this.lv = lv;
+    this.doorOpen = {};
+    this.doorAnim = {};
+    for (const d of lv.doors) { this.doorOpen[d.key] = false; this.doorAnim[d.key] = 0; }
+  }
+  tile(tx, ty) {
+    if (tx < 0 || tx >= COLS || ty < 0) return T.METAL;
+    if (ty >= ROWS) return T.EMPTY;
+    return this.lv.grid[ty * COLS + tx];
+  }
+  keyAt(tx, ty) { return this.lv.key[ty * COLS + tx]; }
+  solidAt(tx, ty) {
+    const t = this.tile(tx, ty);
+    if (t === T.PANEL || t === T.METAL || t === T.PAD) return true;
+    if (t === T.DOOR) return !this.doorOpen[this.keyAt(tx, ty)];
+    return false;
+  }
+  // Air that a portal can open into: never a door cell (doors can close).
+  clearCell(tx, ty) {
+    const t = this.tile(tx, ty);
+    return t === T.EMPTY || t === T.BUTTON || t === T.GOAL || t === T.HAZARD;
+  }
+  overlapsType(x, y, w, h, type, inset = 0) {
+    const x0 = Math.floor((x - w / 2) / TILE), x1 = Math.floor((x + w / 2 - 1e-3) / TILE);
+    const y0 = Math.floor((y - h / 2) / TILE), y1 = Math.floor((y + h / 2 - 1e-3) / TILE);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (this.tile(tx, ty) !== type) continue;
+      if (inset) {
+        const top = ty * TILE + inset;
+        if (y + h / 2 <= top) continue;
+      }
+      return { tx, ty };
+    }
+    return null;
+  }
+  boxOverlapsSolid(x, y, w, h) {
+    const x0 = Math.floor((x - w / 2) / TILE), x1 = Math.floor((x + w / 2 - 1e-3) / TILE);
+    const y0 = Math.floor((y - h / 2) / TILE), y1 = Math.floor((y + h / 2 - 1e-3) / TILE);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) if (this.solidAt(tx, ty)) return true;
+    return false;
+  }
+}
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+export function teleport(b, pin, pout) {
+  const tinx = -pin.ny, tiny = pin.nx;
+  const toutx = -pout.ny, touty = pout.nx;
+  const vn = -(b.vx * pin.nx + b.vy * pin.ny);
+  const vt = b.vx * tinx + b.vy * tiny;
+  const outN = Math.max(vn, PHYS.portalExitMin);
+  b.vx = outN * pout.nx - vt * toutx;
+  b.vy = outN * pout.ny - vt * touty;
+  const s = (b.x - pin.x) * tinx + (b.y - pin.y) * tiny;
+  const halfAlong = Math.abs(toutx) * b.w / 2 + Math.abs(touty) * b.h / 2;
+  const maxS = Math.max(0, PORTAL_LEN / 2 - halfAlong);
+  const so = clamp(-s, -maxS, maxS);
+  const halfN = Math.abs(pout.nx) * b.w / 2 + Math.abs(pout.ny) * b.h / 2;
+  b.x = pout.x + toutx * so + pout.nx * (halfN + 0.5);
+  b.y = pout.y + touty * so + pout.ny * (halfN + 0.5);
+  const sp = Math.hypot(b.vx, b.vy);
+  if (sp > PHYS.maxSpeed) { b.vx *= PHYS.maxSpeed / sp; b.vy *= PHYS.maxSpeed / sp; }
+  b.tp = (b.tp || 0) + 1;
+}
+
+function axisMove(b, isX, d, world, portals, res) {
+  if (d === 0) return false;
+  const half = isX ? b.w / 2 : b.h / 2;
+  const halfO = isX ? b.h / 2 : b.w / 2;
+  const pos = isX ? b.x : b.y;
+  const other = isX ? b.y : b.x;
+  const dir = d > 0 ? 1 : -1;
+  const oldLead = pos + dir * half;
+  const newLead = oldLead + d;
+
+  for (const p of portals) {
+    if (!p || !p.link) continue;
+    const pn = isX ? p.nx : p.ny;
+    if (pn !== -dir) continue;
+    const f = isX ? p.x : p.y;
+    const crossing = dir > 0 ? oldLead <= f + 0.5 && newLead > f : oldLead >= f - 0.5 && newLead < f;
+    if (!crossing) continue;
+    const along = isX ? p.y : p.x;
+    if (Math.abs(other - along) <= PORTAL_LEN / 2 - halfO + 3) {
+      res.tp.push({ from: p, to: p.link, x: b.x, y: b.y });
+      teleport(b, p, p.link);
+      return true;
+    }
+  }
+
+  let np = pos + d;
+  const o0 = Math.floor((other - halfO) / TILE);
+  const o1 = Math.floor((other + halfO - 1e-3) / TILE);
+  const leadT = Math.floor((dir > 0 ? np + half - 1e-3 : np - half) / TILE);
+  for (let o = o0; o <= o1; o++) {
+    const tx = isX ? leadT : o, ty = isX ? o : leadT;
+    if (!world.solidAt(tx, ty)) continue;
+    np = dir > 0 ? leadT * TILE - half : (leadT + 1) * TILE + half;
+    if (isX) { res.hitX = dir; res.impact = Math.max(res.impact, Math.abs(b.vx)); b.vx = 0; }
+    else {
+      if (dir > 0) {
+        b.onGround = true;
+        res.landSpeed = Math.max(res.landSpeed, b.vy);
+        if (world.tile(tx, ty) === T.PAD) res.pad = true;
+      }
+      res.hitY = dir;
+      res.impact = Math.max(res.impact, Math.abs(b.vy));
+      b.vy = 0;
+    }
+    res.hit = true;
+    break;
+  }
+  if (isX) b.x = np; else b.y = np;
+  return false;
+}
+
+// Moves a body through the grid, crossing linked portals. Substeps keep each move under 6px.
+export function moveBody(b, dt, world, portals, stopOnHit = false) {
+  const res = { hit: false, hitX: 0, hitY: 0, pad: false, tp: [], landSpeed: 0, impact: 0 };
+  b.onGround = false;
+  let remaining = dt;
+  let guard = 0;
+  while (remaining > 1e-7 && guard++ < 80) {
+    const sp = Math.max(Math.abs(b.vx), Math.abs(b.vy));
+    const step = sp > 0 ? Math.min(remaining, 6 / sp) : remaining;
+    remaining -= step;
+    if (axisMove(b, true, b.vx * step, world, portals, res)) continue;
+    if (res.hit && stopOnHit) return res;
+    if (axisMove(b, false, b.vy * step, world, portals, res)) continue;
+    if (res.hit && stopOnHit) return res;
+  }
+  return res;
+}
+
+export function raycast(world, x0, y0, dx, dy, maxDist = 2600) {
+  const len = Math.hypot(dx, dy) || 1;
+  dx /= len; dy /= len;
+  let tx = Math.floor(x0 / TILE), ty = Math.floor(y0 / TILE);
+  const stepX = dx > 0 ? 1 : -1, stepY = dy > 0 ? 1 : -1;
+  const tdx = dx !== 0 ? Math.abs(TILE / dx) : Infinity;
+  const tdy = dy !== 0 ? Math.abs(TILE / dy) : Infinity;
+  let tmx = dx !== 0 ? (dx > 0 ? (tx + 1) * TILE - x0 : x0 - tx * TILE) / Math.abs(dx) : Infinity;
+  let tmy = dy !== 0 ? (dy > 0 ? (ty + 1) * TILE - y0 : y0 - ty * TILE) / Math.abs(dy) : Infinity;
+  let t = 0, nx = 0, ny = 0;
+  for (let i = 0; i < 300; i++) {
+    if (tmx < tmy) { t = tmx; tmx += tdx; tx += stepX; nx = -stepX; ny = 0; }
+    else { t = tmy; tmy += tdy; ty += stepY; nx = 0; ny = -stepY; }
+    if (t > maxDist || ty >= ROWS + 2) return { x: x0 + dx * t, y: y0 + dy * t, tx, ty, nx, ny, t, tile: -1, miss: true };
+    if (world.solidAt(tx, ty)) return { x: x0 + dx * t, y: y0 + dy * t, tx, ty, nx, ny, t, tile: world.tile(tx, ty) };
+  }
+  return null;
+}
+
+export function portalsOverlap(a, b) {
+  if (a.nx !== b.nx || a.ny !== b.ny) return false;
+  if (a.nx !== 0) return a.x === b.x && Math.abs(a.y - b.y) < PORTAL_LEN;
+  return a.y === b.y && Math.abs(a.x - b.x) < PORTAL_LEN;
+}
+
+// Finds a legal 2-tile rift opening on the surface a ray hit, or null.
+export function findPortalSpot(world, hit, others) {
+  if (!hit || hit.miss || hit.tile !== T.PANEL) return null;
+  const { tx, ty, nx, ny } = hit;
+  const vert = nx !== 0;
+  const frac = vert ? hit.y / TILE - ty : hit.x / TILE - tx;
+  const first = frac < 0.5 ? -1 : 0;
+  for (const o of [first, first === -1 ? 0 : -1]) {
+    let ok = true;
+    for (let k = o; k <= o + 1 && ok; k++) {
+      const ax = vert ? tx : tx + k, ay = vert ? ty + k : ty;
+      if (world.tile(ax, ay) !== T.PANEL) ok = false;
+      else if (!world.clearCell(ax + nx, ay + ny) || !world.clearCell(ax + 2 * nx, ay + 2 * ny)) ok = false;
+    }
+    if (!ok) continue;
+    const p = {
+      x: vert ? (nx > 0 ? (tx + 1) * TILE : tx * TILE) : (tx + o + 1) * TILE,
+      y: vert ? (ty + o + 1) * TILE : (ny > 0 ? (ty + 1) * TILE : ty * TILE),
+      nx, ny,
+    };
+    if (others.some((q) => q && portalsOverlap(p, q))) continue;
+    return p;
+  }
+  return null;
+}
