@@ -47,4 +47,6 @@ npm run check    # headless checks: levels, rift physics, co-op routes
 npm run build
 ```
 
+Every push to `main` deploys to Vercel automatically.
+
 To test two clients side by side on one machine, open `http://localhost:5199/duo.html`.
