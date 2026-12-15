@@ -123,3 +123,96 @@ body.playing .icon-btn { opacity: 0.35; }
 
 .mobile-note { display: none; }
 @media (pointer: coarse) { .mobile-note { display: block; color: var(--gold); font-size: 13px; } }
+
+/* ---------- screen transitions (View Transitions API) ---------- */
+.menu-panel, .lobby-panel, .overlay-panel { view-transition-name: panel; }
+.help-panel { view-transition-name: help; }
+#mute { view-transition-name: mute; }
+::view-transition-group(panel) { animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1.05); }
+::view-transition-old(panel), ::view-transition-new(panel) { height: 100%; object-fit: cover; overflow: clip; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
+/* Into the game: the panel collapses into the rift and the arena comes forward. */
+::view-transition-old(panel):only-child { animation: rift-out 0.34s cubic-bezier(0.5, 0, 0.75, 0) both; }
+::view-transition-new(panel):only-child { animation: rift-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+::view-transition-old(help):only-child { animation: rift-out 0.3s ease-in both; }
+::view-transition-new(help):only-child { animation: rift-in 0.36s ease-out both; }
+@keyframes rift-out { to { opacity: 0; transform: scale(0.86) translateY(10px); filter: blur(6px) brightness(1.8); } }
+@keyframes rift-in { from { opacity: 0; transform: scale(1.06) translateY(-8px); filter: blur(8px) brightness(1.6); } }
+
+/* ---------- keyboard focus ---------- */
+.btn:focus-visible, .chip:focus-visible, .icon-btn:focus-visible {
+  outline: 2px solid var(--cyan); outline-offset: 3px;
+  box-shadow: 0 0 0 6px rgba(60, 240, 255, 0.18);
+}
+.btn.primary.gold:focus-visible, #level-chips .chip:focus-visible { outline-color: var(--gold); box-shadow: 0 0 0 6px rgba(255, 226, 122, 0.2); }
+.chip:hover:not(.on) { color: var(--ink); border-color: rgba(140, 180, 255, 0.4); }
+.chip { transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.08s ease; }
+.chip:active { transform: scale(0.96); }
+
+.icon-btn { display: grid; place-items: center; transition: background 0.15s ease, opacity 0.2s ease; }
+.icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.icon-btn.muted { color: var(--dim); }
+
+/* Long menus scroll from the top on short screens instead of clipping the logo. */
+.menu-panel, .help-panel { align-self: auto; margin-block: auto; }
+
+/* ---------- touch controls ---------- */
+#touchpad { display: none; }
+body.touch.playing #touchpad { display: block; }
+/* Aim drags must not turn into page pans, pinch zoom or pull-to-refresh (which would also cancel the pointer). */
+body.touch.playing canvas#game { touch-action: none; }
+body.touch .mobile-note { display: block; }
+#touchpad { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+.tp-cluster { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); display: grid; gap: 10px; pointer-events: none; }
+.tp-pad-l { left: max(14px, env(safe-area-inset-left)); grid-template-columns: repeat(2, 76px); }
+.tp-pad-r {
+  right: max(14px, env(safe-area-inset-right));
+  grid-template-columns: repeat(3, 64px); grid-template-areas: 'reset a b' 'fire fire jump';
+}
+.tp-btn {
+  pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  height: 64px; border-radius: 18px; font: 800 15px ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.06em; color: var(--ink);
+  background: rgba(10, 16, 34, 0.42); border: 1.5px solid rgba(160, 200, 255, 0.28);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: transform 0.06s ease, background 0.1s ease, box-shadow 0.1s ease;
+}
+.tp-pad-l .tp-btn { height: 76px; font-size: 22px; border-radius: 22px; }
+.tp-btn.down { transform: scale(0.93); background: rgba(140, 180, 255, 0.28); }
+.tp-rift-a { grid-area: a; color: var(--cyan); border-color: rgba(60, 240, 255, 0.55); box-shadow: inset 0 0 18px rgba(60, 240, 255, 0.18); font-size: 22px; }
+.tp-rift-b { grid-area: b; color: var(--amber); border-color: rgba(255, 176, 32, 0.55); box-shadow: inset 0 0 18px rgba(255, 176, 32, 0.18); font-size: 22px; }
+.tp-rift-a.down { background: rgba(60, 240, 255, 0.3); box-shadow: 0 0 24px rgba(60, 240, 255, 0.55); }
+.tp-rift-b.down { background: rgba(255, 176, 32, 0.3); box-shadow: 0 0 24px rgba(255, 176, 32, 0.55); }
+.tp-fire { grid-area: fire; color: var(--rose); border-color: rgba(255, 61, 127, 0.5); }
+.tp-fire.down { background: rgba(255, 61, 127, 0.3); box-shadow: 0 0 24px rgba(255, 61, 127, 0.5); }
+.tp-jump { grid-area: jump; }
+.tp-reset { grid-area: reset; height: 44px; align-self: end; font-size: 20px; color: var(--dim); }
+.tp-pause {
+  position: absolute; pointer-events: auto; touch-action: none;
+  bottom: max(14px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  width: 44px; height: 36px; border-radius: 10px; display: flex; gap: 5px; align-items: center; justify-content: center;
+  background: rgba(10, 16, 34, 0.5); border: 1px solid var(--line);
+}
+.tp-pause span { width: 4px; height: 14px; border-radius: 2px; background: var(--ink); }
+body.touch.playing .icon-btn { opacity: 0.6; }
+@media (orientation: portrait) {
+  body.touch.playing::after {
+    content: 'Rotate for a bigger arena ↻'; position: fixed; left: 50%; top: max(60px, env(safe-area-inset-top)); transform: translateX(-50%);
+    font-size: 12px; letter-spacing: 0.08em; color: var(--dim); pointer-events: none; white-space: nowrap;
+  }
+  .tp-pad-r { grid-template-columns: repeat(3, 58px); }
+  .tp-pad-l { grid-template-columns: repeat(2, 64px); }
+}
+@media (max-width: 560px) {
+  #menu { padding: 16px; }
+  .menu-panel { padding: 22px 18px 18px; }
+  .logo { font-size: 46px; }
+  .room-code { font-size: 44px; }
+  .icon-btn { top: max(10px, env(safe-area-inset-top)); right: 10px; }
+  #menu .menu-panel { margin-top: 44px; }
+}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .logo span, .spinner { animation: none !important; }
+  .btn, .chip, .tp-btn { transition: none; }
+}

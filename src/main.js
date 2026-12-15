@@ -4,6 +4,7 @@ import { BATTLE_LEVELS, COOP_LEVELS } from './levels.js';
 import { Game } from './game.js';
 import { Renderer, formatTime } from './render.js';
 import { Input } from './input.js';
+import { TouchPad } from './touch.js';
 import { Net, makeCode, cleanCode } from './net.js';
 import { unlockAudio, toggleMute, isMuted, sfx } from './audio.js';
 
@@ -11,6 +12,7 @@ const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
 const renderer = new Renderer(canvas);
 const input = new Input(canvas, renderer);
+new TouchPad(input, { onPause: () => { if (state.game) togglePause(); } });
 
 const params = new URLSearchParams(location.search);
 const state = {
@@ -37,6 +39,7 @@ function chips(el, items, key, cls) {
   items.forEach((it, i) => {
     const b = document.createElement('button');
     b.className = 'chip' + (state[key] === i ? ' on' : '');
+    b.setAttribute('aria-pressed', String(state[key] === i));
     b.textContent = it.name.replace(/^\d+ · /, (m) => m);
     b.onclick = () => { state[key] = i; sfx('ui'); chips(el, items, key, cls); };
     el.appendChild(b);
@@ -46,9 +49,24 @@ chips($('#arena-chips'), BATTLE_LEVELS, 'arena');
 chips($('#level-chips'), COOP_LEVELS, 'level');
 
 // ---------- screens ----------
+let shown = '#menu';
 function show(id) {
-  for (const s of ['#menu', '#lobby', '#overlay']) $(s).classList.toggle('hidden', s !== id);
-  document.body.classList.toggle('playing', id === null);
+  if (id === shown) return;
+  // Track the target screen now: the DOM swap below may run a frame later inside a view transition.
+  shown = id;
+  const keyboard = document.activeElement?.matches?.(':focus-visible');
+  const apply = () => {
+    for (const s of ['#menu', '#lobby', '#overlay']) $(s).classList.toggle('hidden', s !== id);
+    document.body.classList.toggle('playing', id === null);
+    // Move keyboard focus into the new screen so Tab and screen readers follow along.
+    const first = id && $(id).querySelector('.btn.primary, .btn');
+    if (first && keyboard) first.focus({ preventScroll: true });
+  };
+  // Screens morph into each other with the View Transitions API where it exists.
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) {
+    // A newer show() skips an in-flight transition; that rejects .ready, which is expected.
+    document.startViewTransition(apply).ready.catch(() => {});
+  } else apply();
 }
 let toastTimer = 0;
 function toast(msg, kind = 'error', ms = 4500) {
@@ -293,9 +311,23 @@ async function copy(text, what) {
 }
 $('#copy-link').onclick = () => copy(inviteLink(), 'Invite link');
 $('#copy-code').onclick = () => copy(state.session?.code || '', 'Code');
+// Phones get the native share sheet (Messages, WhatsApp, AirDrop...) for the invite.
+if (navigator.share) {
+  const share = $('#share-link');
+  share.classList.remove('hidden');
+  share.onclick = () => navigator.share({ title: 'RIFTLINE', text: `Join my RIFTLINE room: ${state.session?.code}`, url: inviteLink() }).catch(() => {});
+}
 
 const muteBtn = $('#mute');
-const paintMute = () => { muteBtn.textContent = isMuted() ? '🔇' : '🔊'; };
+const SPEAKER = '<path d="M4 9h3l5-4v14l-5-4H4z" fill="currentColor"/>';
+const paintMute = () => {
+  const m = isMuted();
+  muteBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${SPEAKER}${m
+    ? '<path d="M16 9l5 6M21 9l-5 6"/>'
+    : '<path d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12"/>'}</svg>`;
+  muteBtn.setAttribute('aria-pressed', String(m));
+  muteBtn.classList.toggle('muted', m);
+};
 paintMute();
 muteBtn.onclick = () => { unlockAudio(); toggleMute(); paintMute(); muteBtn.blur(); };
 
@@ -308,7 +340,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 function togglePause() {
-  if (!$('#overlay').classList.contains('hidden') && !state.paused) return; // an end screen is up
+  if (shown === '#overlay' && !state.paused) return; // an end screen is up
   if (state.paused) {
     state.paused = false;
     input.enabled = true;
