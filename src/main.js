@@ -52,19 +52,20 @@ chips($('#level-chips'), COOP_LEVELS, 'level');
 let shown = '#menu';
 function show(id) {
   if (id === shown) return;
+  // Track the target screen now: the DOM swap below may run a frame later inside a view transition.
+  shown = id;
   const keyboard = document.activeElement?.matches?.(':focus-visible');
   const apply = () => {
     for (const s of ['#menu', '#lobby', '#overlay']) $(s).classList.toggle('hidden', s !== id);
     document.body.classList.toggle('playing', id === null);
-    shown = id;
     // Move keyboard focus into the new screen so Tab and screen readers follow along.
     const first = id && $(id).querySelector('.btn.primary, .btn');
     if (first && keyboard) first.focus({ preventScroll: true });
   };
   // Screens morph into each other with the View Transitions API where it exists.
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) {
-    document.documentElement.dataset.to = id ? id.slice(1) : 'game';
-    document.startViewTransition(apply);
+    // A newer show() skips an in-flight transition; that rejects .ready, which is expected.
+    document.startViewTransition(apply).ready.catch(() => {});
   } else apply();
 }
 let toastTimer = 0;
@@ -339,7 +340,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 function togglePause() {
-  if (!$('#overlay').classList.contains('hidden') && !state.paused) return; // an end screen is up
+  if (shown === '#overlay' && !state.paused) return; // an end screen is up
   if (state.paused) {
     state.paused = false;
     input.enabled = true;

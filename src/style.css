@@ -159,6 +159,8 @@ body.playing .icon-btn { opacity: 0.35; }
 /* ---------- touch controls ---------- */
 #touchpad { display: none; }
 body.touch.playing #touchpad { display: block; }
+/* Aim drags must not turn into page pans, pinch zoom or pull-to-refresh (which would also cancel the pointer). */
+body.touch.playing canvas#game { touch-action: none; }
 body.touch .mobile-note { display: block; }
 #touchpad { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 .tp-cluster { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); display: grid; gap: 10px; pointer-events: none; }
