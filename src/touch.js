@@ -100,6 +100,9 @@ export class TouchPad {
     window.addEventListener('blur', reset);
     window.addEventListener('pagehide', reset);
     document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
+    // Leaving play (pause menu, end screen, back to menu) hides the pad mid-press too.
+    new MutationObserver(() => { if (!document.body.classList.contains('playing')) reset(); })
+      .observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
 
   releaseAll() { for (const b of this.buttons) b.releaseAll(); }

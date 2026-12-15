@@ -12,7 +12,7 @@ const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
 const renderer = new Renderer(canvas);
 const input = new Input(canvas, renderer);
-const touchPad = new TouchPad(input, { onPause: () => { if (state.game) togglePause(); } });
+new TouchPad(input, { onPause: () => { if (state.game) togglePause(); } });
 
 const params = new URLSearchParams(location.search);
 const state = {
@@ -54,8 +54,6 @@ function show(id) {
   if (id === shown) return;
   // Track the target screen now: the DOM swap below may run a frame later inside a view transition.
   shown = id;
-  // Leaving play hides the pad; let go of any button a finger was still holding.
-  if (id !== null) touchPad.releaseAll();
   const keyboard = document.activeElement?.matches?.(':focus-visible');
   const apply = () => {
     for (const s of ['#menu', '#lobby', '#overlay']) $(s).classList.toggle('hidden', s !== id);
