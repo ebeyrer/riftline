@@ -81,16 +81,20 @@ chips($('#level-chips'), COOP_LEVELS, 'level');
 // ---------- screens ----------
 let shown = '#menu';
 function show(id) {
-  if (id === shown) return;
+  const keyboard = document.activeElement?.matches?.(':focus-visible');
+  // Move keyboard focus into the screen so Tab and screen readers follow along.
+  const focusFirst = () => {
+    const first = id && $(id).querySelector('.btn.primary, .btn');
+    if (first && keyboard) first.focus({ preventScroll: true });
+  };
+  // Same screen, new content (e.g. the pause menu turning into an end screen): just refocus.
+  if (id === shown) { focusFirst(); return; }
   // Track the target screen now: the DOM swap below may run a frame later inside a view transition.
   shown = id;
-  const keyboard = document.activeElement?.matches?.(':focus-visible');
   const apply = () => {
     for (const s of ['#menu', '#lobby', '#overlay']) $(s).classList.toggle('hidden', s !== id);
     document.body.classList.toggle('playing', id === null);
-    // Move keyboard focus into the new screen so Tab and screen readers follow along.
-    const first = id && $(id).querySelector('.btn.primary, .btn');
-    if (first && keyboard) first.focus({ preventScroll: true });
+    focusFirst();
   };
   // Screens morph into each other with the View Transitions API where it exists.
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden) {
@@ -121,6 +125,13 @@ function overlay(title, text, buttons, color) {
     box.appendChild(el);
   }
   show('#overlay');
+}
+// End screens replace whatever overlay is up. Online, the match keeps running under the
+// pause menu, so it can end while that menu is open: clear the pause, or the next Esc
+// would "resume" and hide the end screen, leaving both players in a finished match.
+function endScreen(...args) {
+  state.paused = false;
+  overlay(...args);
 }
 
 // ---------- attract mode ----------
@@ -161,19 +172,19 @@ function onGameEvent(type, data) {
       const title = `${winner.name} wins`;
       const text = `${data.scores[0]} — ${data.scores[1]} on ${g.lv.name}`;
       if (s.role === 'solo') {
-        overlay(winner.bot ? 'The drone wins' : 'You win', text, [
+        endScreen(winner.bot ? 'The drone wins' : 'You win', text, [
           { label: 'Again', primary: true, onClick: () => startSolo(s.index) },
           { label: 'Next arena', onClick: () => startSolo((s.index + 1) % BATTLE_LEVELS.length) },
           { label: 'Menu', onClick: () => toMenu() },
         ], winner.style.main);
       } else if (s.role === 'host') {
-        overlay(title, text + (s.rematchAsked ? `\n${s.partner} wants a rematch.` : ''), [
+        endScreen(title, text + (s.rematchAsked ? `\n${s.partner} wants a rematch.` : ''), [
           { label: 'Rematch', primary: true, onClick: () => hostStart(s.index) },
           { label: 'Next arena', onClick: () => hostStart((s.index + 1) % BATTLE_LEVELS.length) },
           { label: 'Leave', onClick: () => toMenu() },
         ], winner.style.main);
       } else {
-        overlay(title, text + '\nWaiting for the host to start the next round…', [
+        endScreen(title, text + '\nWaiting for the host to start the next round…', [
           { label: 'Ask for rematch', primary: true, onClick: () => { state.net?.send({ t: 'rematch' }); toast('Rematch request sent.', 'info', 2000); } },
           { label: 'Leave', onClick: () => toMenu() },
         ], winner.style.main);
@@ -189,7 +200,7 @@ function onGameEvent(type, data) {
         if (s.role === 'host') hostStart(s.index + 1);
         return;
       }
-      overlay('Campaign complete', `All ${COOP_LEVELS.length} chambers cleared together.\nTotal time ${formatTime(s.total.time)} · ${s.total.deaths} deaths`, s.role === 'host' ? [
+      endScreen('Campaign complete', `All ${COOP_LEVELS.length} chambers cleared together.\nTotal time ${formatTime(s.total.time)} · ${s.total.deaths} deaths`, s.role === 'host' ? [
         { label: 'Play again', gold: true, onClick: () => { s.total = { time: 0, deaths: 0 }; hostStart(0); } },
         { label: 'Leave', onClick: () => toMenu() },
       ] : [{ label: 'Leave', onClick: () => toMenu() }], '#ffe27a');
