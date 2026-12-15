@@ -16,14 +16,30 @@ export class Input {
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
     window.addEventListener('mousemove', (e) => { this.mouse.cx = e.clientX; this.mouse.cy = e.clientY; });
+    this.lastTouch = -1e9;
     canvas.addEventListener('mousedown', (e) => {
       e.preventDefault();
+      // Browsers replay a tap as a mouse click; on touch the pad opens rifts instead.
+      if (performance.now() - this.lastTouch < 1000) return;
       this.mouse.cx = e.clientX; this.mouse.cy = e.clientY;
       this.pressed.add('Mouse' + e.button);
       this.keys.add('Mouse' + e.button);
     });
     window.addEventListener('mouseup', (e) => this.keys.delete('Mouse' + e.button));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // Virtual buttons (touch pad) feed the same key set as the keyboard.
+  press(code) {
+    if (!this.keys.has(code)) this.pressed.add(code);
+    this.keys.add(code);
+  }
+
+  release(code) { this.keys.delete(code); }
+
+  touchAim(cx, cy) {
+    this.lastTouch = performance.now();
+    this.mouse.cx = cx; this.mouse.cy = cy;
   }
 
   aim() {
