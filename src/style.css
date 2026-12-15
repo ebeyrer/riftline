@@ -36,7 +36,6 @@ body.playing canvas#game { cursor: none; }
 
 .menu-panel { width: 440px; max-width: 100%; padding: 28px 28px 22px; display: flex; flex-direction: column; gap: 14px; align-self: center; }
 .help-panel { width: 340px; padding: 22px 24px; align-self: center; font-size: 13px; color: var(--dim); }
-@media (max-width: 900px) { .help-panel { display: none; } #menu { justify-content: center; } }
 
 .logo { font-weight: 900; font-size: 58px; letter-spacing: 0.06em; line-height: 0.95; user-select: none; }
 .logo-a { color: var(--cyan); text-shadow: 0 0 18px rgba(60, 240, 255, 0.7), 0 0 50px rgba(60, 240, 255, 0.35); }
@@ -215,4 +214,18 @@ body.touch.playing .icon-btn { opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) {
   .logo span, .spinner { animation: none !important; }
   .btn, .chip, .tp-btn { transition: none; }
+}
+
+/* ---------- how to play on small screens ---------- */
+/* Touch players see the pad's buttons, not keys they don't have. */
+.keys-touch { display: none; }
+body.touch .keys-touch { display: grid; }
+body.touch .keys-kbd { display: none; }
+/* Narrow screens (every phone, small tablets) stack the controls and rules under the
+   menu instead of hiding them; it is the only place the rules of the rift are explained. */
+@media (max-width: 900px) {
+  #menu { flex-direction: column; align-items: center; gap: 16px; }
+  .menu-panel, .help-panel { width: 440px; max-width: 100%; margin-block: 0; }
+  .menu-panel { margin-top: auto; }
+  .help-panel { margin-bottom: auto; }
 }
