@@ -18,6 +18,10 @@ A 2-player online game about rifts: two linked openings in space. Shoot a rift o
 
 No account or install is necessary.
 
+## Look
+
+Choose **Watercolor** (default) or **Clean** in the main menu with the Look selector. Tab to it and use the arrow keys to switch. Your browser remembers your choice locally. Reduced motion freezes the hand-drawn outlines. If frames stay slower than 20 ms for about two seconds, the game switches to Clean until you reload or select Watercolor again.
+
 ## Controls
 
 | Input | Action |

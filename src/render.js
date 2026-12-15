@@ -1,3 +1,4 @@
+import { Watercolor, pigment } from './watercolor.js';
 import { TILE, COLS, ROWS, T, WORLD_W, WORLD_H, PORTAL_LEN, MAX_HP, WIN_SCORE, PLAYER_STYLE } from './constants.js';
 import { drawGlow, hexA } from './fx.js';
 import { raycast, findPortalSpot } from './world.js';
@@ -6,15 +7,29 @@ const KEY_COLOR = { A: '#ff5470', B: '#46ffa8' };
 const RES = 2; // static layers render at 2x for crisp scaling
 
 export class Renderer {
-  constructor(canvas) {
+  constructor(canvas, style = 'watercolor') {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.view = { scale: 1, ox: 0, oy: 0, dpr: 1 };
-    this.bg = this.makeBackground();
+    this.setStyle(style);
     this.layerFor = null;
     this.layer = null;
     this.motes = Array.from({ length: 70 }, () => ({ x: Math.random() * WORLD_W, y: Math.random() * WORLD_H, s: Math.random() * 1.8 + 0.4, v: Math.random() * 12 + 4, p: Math.random() * 6.28 }));
     this.resize();
+  }
+
+  setStyle(style) {
+    this.paint = style === 'watercolor' ? (this.brushes ??= new Watercolor(this.ctx)) : null;
+    this.bg = this.makeBackground();
+    this.layerFor = null;
+  }
+
+  box(ctx, x, y, w, h, radius = 0, stampHeight = h) {
+    if (this.paint) this.paint.box(ctx, x, y, w, h, radius || 1, this.paint.phase, stampHeight);
+    else if (radius) {
+      roundRect(ctx, x, y, w, h, radius);
+      ctx.fill();
+    } else ctx.fillRect(x, y, w, h);
   }
 
   resize() {
@@ -39,6 +54,10 @@ export class Renderer {
     c.width = WORLD_W * RES; c.height = WORLD_H * RES;
     const g = c.getContext('2d');
     g.scale(RES, RES);
+    if (this.paint) {
+      this.paint.background(g);
+      return c;
+    }
     const grad = g.createLinearGradient(0, 0, 0, WORLD_H);
     grad.addColorStop(0, '#0a1024');
     grad.addColorStop(0.6, '#0b1430');
@@ -120,6 +139,7 @@ export class Renderer {
   }
 
   drawPanel(g, x, y, tx, ty, isStatic) {
+    if (this.paint) return this.paint.tile(g, x, y, true);
     const n = ((tx * 73856093) ^ (ty * 19349663)) & 255;
     const shade = 196 + (n % 14);
     const grad = g.createLinearGradient(x, y, x, y + TILE);
@@ -143,6 +163,7 @@ export class Renderer {
   }
 
   drawMetal(g, x, y, tx, ty, isStatic) {
+    if (this.paint) return this.paint.tile(g, x, y, false);
     g.fillStyle = '#232a37';
     g.fillRect(x, y, TILE, TILE);
     g.save();
@@ -167,6 +188,7 @@ export class Renderer {
   draw(game, { showAim = true, hud = true } = {}) {
     const ctx = this.ctx, v = this.view;
     if (this.layerFor !== game) this.makeLayer(game);
+    this.paint?.begin();
     const time = game.time;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#03050b';
@@ -189,10 +211,11 @@ export class Renderer {
     for (const c of game.cubes) this.drawCube(ctx, c, time);
     for (const b of game.bolts) this.drawBolt(ctx, b);
     for (const p of game.players) this.drawPlayer(ctx, game, p, time);
-    game.particles.draw(ctx);
+    game.particles.draw(ctx, this.paint);
     this.drawBeams(ctx, game);
     const me = game.players[game.localIdx];
     if (showAim && me && me.alive && !me.bot) this.drawAim(ctx, game, me, time);
+    this.paint?.finish(ctx);
     ctx.restore();
     if (hud) this.drawHud(ctx, game, time);
   }
@@ -222,6 +245,7 @@ export class Renderer {
       grad.addColorStop(1, hexA('#ffd35a', 0.08 * pulse));
       ctx.fillStyle = grad;
       ctx.fillRect(x, y, TILE, TILE);
+      this.paint?.glaze(ctx, x, y, TILE, TILE);
     }
     // a frame around the exit zone
     const xs = game.lv.goals.map((g) => g.tx), ys = game.lv.goals.map((g) => g.ty);
@@ -253,7 +277,7 @@ export class Renderer {
       const x = tx * TILE, y = ty * TILE;
       const surface = w.tile(tx, ty - 1) !== T.HAZARD;
       const grad = ctx.createLinearGradient(0, y, 0, y + TILE);
-      grad.addColorStop(0, surface ? '#3dff9e' : '#0f6b48');
+      grad.addColorStop(0, surface ? (this.paint ? '#79edab' : '#3dff9e') : '#0f6b48');
       grad.addColorStop(1, '#073b2a');
       ctx.fillStyle = grad;
       if (surface) {
@@ -266,11 +290,17 @@ export class Renderer {
         ctx.lineTo(x + TILE, y + TILE);
         ctx.closePath();
         ctx.fill();
+        if (this.paint) {
+          ctx.strokeStyle = '#245758';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
-        drawGlow(ctx, '#2bff8a', x + 16, y + 6, 26, 0.35 + 0.1 * Math.sin(time * 4 + tx));
+        drawGlow(ctx, '#2bff8a', x + 16, y + 6, 26, 0.35 + 0.1 * Math.sin(time * 4 + tx), this.paint);
         ctx.restore();
       } else ctx.fillRect(x, y, TILE, TILE);
+      this.paint?.glaze(ctx, x, y + (surface ? 10 : 0), TILE, surface ? TILE - 10 : TILE);
       const bub = (Math.sin(tx * 12.9898 + ty * 78.233) * 43758.5453) % 1;
       const by = y + TILE - ((time * 18 + Math.abs(bub) * 40) % TILE);
       ctx.fillStyle = 'rgba(180,255,210,0.35)';
@@ -285,7 +315,7 @@ export class Renderer {
       if (w.tile(tx, ty) !== T.PAD) continue;
       const x = tx * TILE, y = ty * TILE;
       ctx.fillStyle = '#10333d';
-      ctx.fillRect(x + 3, y, TILE - 6, 6);
+      this.box(ctx, x + 3, y, TILE - 6, 6);
       ctx.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 3; k++) {
         const ph = (time * 1.6 + k / 3) % 1;
@@ -294,7 +324,7 @@ export class Renderer {
         const cy = y - ph * 26;
         ctx.beginPath(); ctx.moveTo(x + 8, cy + 4); ctx.lineTo(x + 16, cy - 2); ctx.lineTo(x + 24, cy + 4); ctx.stroke();
       }
-      drawGlow(ctx, '#7dfcff', x + 16, y + 2, 22, 0.5);
+      drawGlow(ctx, '#7dfcff', x + 16, y + 2, 22, 0.5, this.paint);
       ctx.globalCompositeOperation = 'source-over';
     }
     ctx.restore();
@@ -311,7 +341,7 @@ export class Renderer {
       const h = TILE * (1 - a);
       if (h > 0.5) {
         ctx.fillStyle = '#2b3245';
-        ctx.fillRect(x + 4, y, TILE - 8, h);
+        this.box(ctx, x + 4, y, TILE - 8, h, 0, TILE);
         ctx.save();
         ctx.beginPath(); ctx.rect(x + 4, y, TILE - 8, h); ctx.clip();
         ctx.fillStyle = hexA(col, 0.65);
@@ -341,12 +371,12 @@ export class Renderer {
       const col = KEY_COLOR[b.key] || '#fff';
       const x = b.tx * TILE, y = (b.ty + 1) * TILE;
       ctx.fillStyle = '#20283a';
-      ctx.fillRect(x + 1, y - 5, TILE - 2, 5);
+      this.box(ctx, x + 1, y - 5, TILE - 2, 5);
       ctx.fillStyle = on ? col : hexA(col, 0.55);
-      ctx.fillRect(x + 4, y - (on ? 7 : 10), TILE - 8, on ? 3 : 5);
+      this.box(ctx, x + 4, y - (on ? 7 : 10), TILE - 8, on ? 3 : 5);
       if (on) {
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        drawGlow(ctx, col, x + 16, y - 6, 28, 0.8);
+        drawGlow(ctx, col, x + 16, y - 6, 28, 0.8, this.paint);
         ctx.restore();
       }
       ctx.fillStyle = col;
@@ -357,6 +387,7 @@ export class Renderer {
   }
 
   drawPortal(ctx, p, time, linked, open) {
+    const color = this.paint ? pigment(p.color) : p.color;
     if (open <= 0) return;
     const e = open < 1 ? 1 + 2.2 * Math.pow(open - 1, 3) + 1.2 * Math.pow(open - 1, 2) : 1; // ease-out-back
     const vert = p.nx !== 0;
@@ -370,7 +401,7 @@ export class Renderer {
     ctx.globalCompositeOperation = 'lighter';
     ctx.save();
     ctx.scale(0.55, 1.5);
-    drawGlow(ctx, p.color, 0, 0, half * 1.1, linked ? 0.9 : 0.5);
+    drawGlow(ctx, color, 0, 0, half * 1.1, linked ? 0.9 : 0.5, this.paint);
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
     // inner well
@@ -379,16 +410,16 @@ export class Renderer {
     if (linked) {
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, half);
       g.addColorStop(0, '#02030a');
-      g.addColorStop(0.65, hexA(p.color, 0.35));
-      g.addColorStop(1, hexA(p.color, 0.9));
+      g.addColorStop(0.65, hexA(color, 0.35));
+      g.addColorStop(1, hexA(color, 0.9));
       ctx.fillStyle = g;
-    } else ctx.fillStyle = hexA(p.color, 0.35);
+    } else ctx.fillStyle = hexA(color, 0.35);
     ctx.fill();
     // swirl
     ctx.save();
     ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = hexA(p.color, linked ? 0.7 : 0.3);
+    ctx.strokeStyle = hexA(color, linked ? 0.7 : 0.3);
     ctx.lineWidth = 1.5;
     for (let k = 0; k < 4; k++) {
       const ph = (time * (linked ? 1.4 : 0.5) + k / 4) % 1;
@@ -397,20 +428,22 @@ export class Renderer {
       ctx.stroke();
     }
     ctx.restore();
-    // rim
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = p.color;
+    // Keep the rift pigment visible against pale panels.
+    ctx.globalCompositeOperation = this.paint ? 'source-over' : 'lighter';
+    ctx.strokeStyle = color;
     ctx.lineWidth = 3.5;
-    ctx.beginPath(); ctx.ellipse(0, 0, depth, half, 0, 0, Math.PI * 2); ctx.stroke();
+    if (this.paint) this.paint.rim(ctx, depth, half);
+    else { ctx.beginPath(); ctx.ellipse(0, 0, depth, half, 0, 0, Math.PI * 2); ctx.stroke(); }
     ctx.strokeStyle = '#ffffff';
     ctx.globalAlpha = linked ? 0.85 : 0.45;
     ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.ellipse(0, 0, depth, half, 0, 0, Math.PI * 2); ctx.stroke();
     ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'lighter';
     // orbiting sparks
     for (let k = 0; k < 3; k++) {
       const a = time * 4 + (k * Math.PI * 2) / 3;
-      drawGlow(ctx, p.color, Math.cos(a) * depth, Math.sin(a) * half, 6, 0.9);
+      drawGlow(ctx, color, Math.cos(a) * depth, Math.sin(a) * half, 6, 0.9, this.paint);
     }
     ctx.restore();
   }
@@ -422,7 +455,7 @@ export class Renderer {
     ctx.translate(b.x, b.y);
     if (c.spawnT > 0) ctx.globalAlpha = 1 - c.spawnT / 0.6;
     ctx.fillStyle = '#3a4357';
-    ctx.fillRect(-s / 2, -s / 2, s, s);
+    this.box(ctx, -s / 2, -s / 2, s, s);
     ctx.fillStyle = '#9aa6bd';
     ctx.fillRect(-s / 2, -s / 2, s, 3); ctx.fillRect(-s / 2, -s / 2, 3, s);
     ctx.fillStyle = '#1c2230';
@@ -434,23 +467,24 @@ export class Renderer {
     ctx.strokeRect(-6, -6, 12, 12);
     ctx.restore();
     ctx.globalCompositeOperation = 'lighter';
-    drawGlow(ctx, '#9fffe0', 0, 0, 16, c.heldBy >= 0 ? 0.9 : 0.55);
+    drawGlow(ctx, '#9fffe0', 0, 0, 16, c.heldBy >= 0 ? 0.9 : 0.55, this.paint);
     ctx.restore();
   }
 
   drawBolt(ctx, bolt) {
+    const color = this.paint ? pigment(bolt.color) : bolt.color;
     const b = bolt.body;
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalCompositeOperation = this.paint ? 'source-over' : 'lighter';
     ctx.lineCap = 'round';
     const t = bolt.trail;
     for (let i = 1; i < t.length; i++) {
-      ctx.strokeStyle = hexA(bolt.color, (i / t.length) * 0.6);
+      ctx.strokeStyle = hexA(color, (i / t.length) * 0.6);
       ctx.lineWidth = (i / t.length) * 6;
       ctx.beginPath(); ctx.moveTo(t[i - 1].x, t[i - 1].y); ctx.lineTo(t[i].x, t[i].y); ctx.stroke();
     }
-    if (t.length) { ctx.strokeStyle = bolt.color; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(t[t.length - 1].x, t[t.length - 1].y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-    drawGlow(ctx, bolt.color, b.x, b.y, 18, 1);
+    if (t.length) { ctx.strokeStyle = color; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(t[t.length - 1].x, t[t.length - 1].y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+    drawGlow(ctx, color, b.x, b.y, 18, 1, this.paint);
     ctx.fillStyle = '#ffffff';
     ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
@@ -458,6 +492,7 @@ export class Renderer {
 
   drawPlayer(ctx, game, p, time) {
     const st = p.style;
+    const main = this.paint ? pigment(st.main) : st.main;
     if (!p.alive) return;
     const b = p.body;
     // afterimages
@@ -465,8 +500,8 @@ export class Renderer {
     ctx.globalCompositeOperation = 'lighter';
     for (const tr of p.trail) {
       ctx.globalAlpha = (1 - tr.t / 0.18) * 0.35;
-      ctx.fillStyle = st.main;
-      ctx.fillRect(tr.x - b.w / 2, tr.y - b.h / 2, b.w, b.h);
+      ctx.fillStyle = main;
+      this.box(ctx, tr.x - b.w / 2, tr.y - b.h / 2, b.w, b.h);
     }
     ctx.restore();
 
@@ -479,7 +514,7 @@ export class Renderer {
     if (p.spawnFx > 0) ctx.globalAlpha *= 1 - p.spawnFx / 0.6;
     const f = p.facing;
     ctx.globalCompositeOperation = 'lighter';
-    drawGlow(ctx, st.main, 0, -20, 34, 0.22);
+    drawGlow(ctx, main, 0, -20, 34, 0.22, this.paint);
     ctx.globalCompositeOperation = 'source-over';
 
     // legs
@@ -493,33 +528,33 @@ export class Renderer {
     const lift = b.onGround ? 0 : 4;
     ctx.beginPath(); ctx.moveTo(-3, legY); ctx.lineTo(-3 + l1, -2 - lift); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(3, legY); ctx.lineTo(3 + l2, -2 - (b.onGround ? 0 : 1)); ctx.stroke();
-    ctx.strokeStyle = st.main;
+    ctx.strokeStyle = main;
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-3 + l1 - 2, -2 - lift); ctx.lineTo(-3 + l1 + 3, -2 - lift); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(3 + l2 - 2, -2); ctx.lineTo(3 + l2 + 3, -2); ctx.stroke();
 
     // pack
     ctx.fillStyle = '#2a3348';
-    roundRect(ctx, -f * 13 - 4, -30, 8, 13, 2); ctx.fill();
+    this.box(ctx, -f * 13 - 4, -30, 8, 13, 2);
     ctx.fillStyle = st.portals[p.lastSlot];
     ctx.fillRect(-f * 13 - 1, -27, 2, 7);
 
     // torso
     ctx.fillStyle = p.hurtT > 0 ? '#ffffff' : '#1d2436';
-    roundRect(ctx, -9, -31, 18, 19, 5); ctx.fill();
-    ctx.strokeStyle = st.main;
+    this.box(ctx, -9, -31, 18, 19, 5);
+    ctx.strokeStyle = main;
     ctx.lineWidth = 1.5;
     roundRect(ctx, -9, -31, 18, 19, 5); ctx.stroke();
-    ctx.fillStyle = st.main;
+    ctx.fillStyle = main;
     ctx.fillRect(-6, -21, 12, 2);
 
     // head + visor
     ctx.fillStyle = p.hurtT > 0 ? '#ffffff' : '#262f45';
-    roundRect(ctx, -8, -44, 16, 14, 5); ctx.fill();
-    ctx.fillStyle = st.main;
-    roundRect(ctx, f > 0 ? -1 : -8, -40, 9, 5, 2); ctx.fill();
+    this.box(ctx, -8, -44, 16, 14, 5);
+    ctx.fillStyle = main;
+    this.box(ctx, f > 0 ? -1 : -8, -40, 9, 5, 2);
     ctx.globalCompositeOperation = 'lighter';
-    drawGlow(ctx, st.main, f * 3, -38, 10, 0.8);
+    drawGlow(ctx, main, f * 3, -38, 10, 0.8, this.paint);
     ctx.globalCompositeOperation = 'source-over';
     ctx.restore();
 
@@ -531,14 +566,14 @@ export class Renderer {
     ctx.translate(ox, oy);
     ctx.rotate(ang);
     ctx.fillStyle = '#c7d3e6';
-    roundRect(ctx, 0, -3.5, 16, 7, 2); ctx.fill();
+    this.box(ctx, 0, -3.5, 16, 7, 2);
     ctx.fillStyle = '#3a4560';
     ctx.fillRect(4, -2, 6, 4);
-    const tipCol = game.mode === 'battle' ? st.main : st.portals[p.lastSlot];
+    const tipCol = game.mode === 'battle' ? main : st.portals[p.lastSlot];
     ctx.fillStyle = tipCol;
     ctx.fillRect(14, -2.5, 4, 5);
     ctx.globalCompositeOperation = 'lighter';
-    drawGlow(ctx, tipCol, 18, 0, 9, 0.9);
+    drawGlow(ctx, tipCol, 18, 0, 9, 0.9, this.paint);
     ctx.restore();
 
     // name + hp
@@ -546,11 +581,11 @@ export class Renderer {
       ctx.save();
       ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = hexA(st.main, 0.9);
+      ctx.fillStyle = hexA(main, 0.9);
       ctx.fillText(p.name, b.x, b.y - b.h / 2 - 16);
       if (game.mode === 'battle') {
         for (let i = 0; i < MAX_HP; i++) {
-          ctx.fillStyle = i < p.hp ? st.main : 'rgba(255,255,255,0.15)';
+          ctx.fillStyle = i < p.hp ? main : 'rgba(255,255,255,0.15)';
           ctx.fillRect(b.x - 13 + i * 9, b.y - b.h / 2 - 12, 7, 3);
         }
       }
@@ -570,7 +605,7 @@ export class Renderer {
       ctx.strokeStyle = hexA('#ffffff', f * 0.7);
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke();
-      drawGlow(ctx, b.color, b.x1, b.y1, 24 * f + 6, f);
+      drawGlow(ctx, b.color, b.x1, b.y1, 24 * f + 6, f, this.paint);
     }
     ctx.restore();
   }
@@ -633,7 +668,7 @@ export class Renderer {
         ctx.textAlign = left ? 'left' : 'right';
         ctx.font = '800 15px ui-sans-serif, system-ui, sans-serif';
         ctx.fillStyle = p.style.main;
-        ctx.shadowColor = p.style.main; ctx.shadowBlur = 10;
+        ctx.shadowColor = p.style.main; ctx.shadowBlur = this.paint ? 0 : 10;
         ctx.fillText(p.name.toUpperCase() + (p.idx === game.localIdx && game.net ? '  (YOU)' : ''), x, 30);
         ctx.shadowBlur = 0;
         for (let i = 0; i < WIN_SCORE; i++) {
@@ -708,7 +743,7 @@ export class Renderer {
       ctx.textAlign = 'center';
       ctx.font = `900 ${Math.round(90 + fr * 40)}px ui-sans-serif, system-ui, sans-serif`;
       ctx.fillStyle = `rgba(255,255,255,${0.3 + fr * 0.7})`;
-      ctx.shadowColor = '#7fd8ff'; ctx.shadowBlur = 30;
+      ctx.shadowColor = '#7fd8ff'; ctx.shadowBlur = this.paint ? 0 : 30;
       ctx.fillText(String(c), WORLD_W / 2, WORLD_H / 2 + 30);
       ctx.shadowBlur = 0;
     }
@@ -729,7 +764,7 @@ export class Renderer {
       const s = 0.85 + 0.15 * easeOut(inT);
       ctx.scale(s, s);
       ctx.fillStyle = b.color;
-      ctx.shadowColor = b.color; ctx.shadowBlur = 28;
+      ctx.shadowColor = b.color; ctx.shadowBlur = this.paint ? 0 : 28;
       ctx.fillText(b.text, 0, 0);
       ctx.shadowBlur = 0;
       if (b.sub) {
