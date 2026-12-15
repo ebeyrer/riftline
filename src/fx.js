@@ -1,7 +1,10 @@
+import { bloom, pigment } from './watercolor.js';
+
 const glowCache = new Map();
 
-export function glowSprite(color) {
-  let c = glowCache.get(color);
+export function glowSprite(color, paint) {
+  const key = paint ? `wet:${color}` : color;
+  let c = glowCache.get(key);
   if (c) return c;
   c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -12,7 +15,8 @@ export function glowSprite(color) {
   grad.addColorStop(1, hexA(color, 0));
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
-  glowCache.set(color, c);
+  if (paint) bloom(g, color);
+  glowCache.set(key, c);
   return c;
 }
 
@@ -21,9 +25,9 @@ export function hexA(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-export function drawGlow(ctx, color, x, y, r, alpha = 1) {
+export function drawGlow(ctx, color, x, y, r, alpha = 1, paint = null) {
   ctx.globalAlpha = alpha;
-  ctx.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);
+  ctx.drawImage(glowSprite(color, paint), x - r, y - r, r * 2, r * 2);
   ctx.globalAlpha = 1;
 }
 
@@ -54,13 +58,14 @@ export class Particles {
       p.rot += p.vr * dt;
     }
   }
-  draw(ctx) {
+  draw(ctx, paint) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const p of this.list) {
+      const color = paint ? pigment(p.color) : p.color;
       const f = 1 - p.t / p.life;
       if (p.shape === 'ring') {
-        ctx.strokeStyle = p.color;
+        ctx.strokeStyle = color;
         ctx.globalAlpha = f * 0.9;
         ctx.lineWidth = 3 * f + 0.5;
         ctx.beginPath();
@@ -70,12 +75,12 @@ export class Particles {
         ctx.save();
         ctx.translate(p.x, p.y); ctx.rotate(p.rot);
         ctx.globalAlpha = f;
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = color;
         ctx.fillRect(-p.size, -p.size * 0.35, p.size * 2, p.size * 0.7);
         ctx.restore();
       } else if (p.shape === 'streak') {
         ctx.globalAlpha = f;
-        ctx.strokeStyle = p.color;
+        ctx.strokeStyle = color;
         ctx.lineWidth = p.size * f;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
@@ -83,9 +88,9 @@ export class Particles {
         ctx.stroke();
       } else {
         const s = p.size * (0.4 + f * 0.6);
-        if (p.glow) drawGlow(ctx, p.color, p.x, p.y, s * 3, f * 0.7);
+        if (p.glow) drawGlow(ctx, color, p.x, p.y, s * 3, f * 0.7, paint);
         ctx.globalAlpha = f;
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = color;
         ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
       }
     }

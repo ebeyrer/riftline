@@ -216,6 +216,10 @@ body.touch.playing .icon-btn { opacity: 0.6; }
   .btn, .chip, .tp-btn { transition: none; }
 }
 
+.look { display: flex; align-items: center; justify-content: space-between; color: var(--dim); font-size: 14px; }
+#look { font: inherit; color: #ebf5ff; background: #152039; padding: 6px 12px; border: 1px solid #50627d; border-radius: 8px; }
+#look:focus-visible { outline: 2px solid #61edec; outline-offset: 3px; }
+
 /* ---------- how to play on small screens ---------- */
 /* Touch players see the pad's buttons, not keys they don't have. */
 .keys-touch { display: none; }

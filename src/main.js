@@ -10,7 +10,37 @@ import { unlockAudio, toggleMute, isMuted, sfx } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
-const renderer = new Renderer(canvas);
+const look = $('#look');
+const lookKey = 'riftline.look';
+try {
+  if (localStorage.getItem(lookKey) === 'clean') look.value = 'clean';
+} catch { /* Storage may be disabled. */ }
+const renderer = new Renderer(canvas, look.value);
+let sampleMs = 0, frames = 0, slowMs = 0;
+look.addEventListener('keydown', e => e.stopPropagation());
+look.onchange = () => {
+  renderer.setStyle(look.value);
+  sampleMs = frames = slowMs = 0;
+  try { localStorage.setItem(lookKey, look.value); } catch { /* Session only. */ }
+};
+
+// Average short windows so an occasional missed refresh doesn't mask sustained load.
+function checkFrameTime(ms) {
+  if (!renderer.paint) return;
+  if (document.hidden || ms > 500) {
+    sampleMs = frames = slowMs = 0;
+    return;
+  }
+  sampleMs += ms;
+  frames++;
+  if (sampleMs < 500) return;
+  slowMs = sampleMs / frames > 20 ? slowMs + sampleMs : 0;
+  sampleMs = frames = 0;
+  if (slowMs >= 2000) {
+    look.value = 'clean';
+    renderer.setStyle('clean');
+  }
+}
 const input = new Input(canvas, renderer);
 new TouchPad(input, { onPause: () => { if (state.game) togglePause(); } });
 
@@ -373,6 +403,7 @@ window.addEventListener('resize', () => renderer.resize());
 let last = performance.now();
 let acc = 0;
 function frame(now) {
+  checkFrameTime(now - last);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   acc += dt;
