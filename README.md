@@ -30,6 +30,8 @@ No account or install is necessary.
 | `R` | Close your rifts |
 | `Esc` · `M` | Menu · mute |
 
+On a phone or tablet, on-screen buttons appear while you play: move on the left; jump, fire, rift A and rift B on the right. Touch or drag anywhere else to aim. Landscape gives the biggest arena.
+
 ## Technical summary
 
 - Vanilla JavaScript and Canvas 2D, bundled with Vite. There is no game engine.
