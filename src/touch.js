@@ -17,9 +17,45 @@ export function isTouchDevice() {
   return matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
 }
 
+// One on-screen button. Several fingers can hold it at once; its key is released
+// only when the last one lets go, or when the whole pad is reset. Pure: no DOM.
+export class PadButton {
+  constructor(input, code, onChange = () => {}) {
+    this.input = input;
+    this.code = code;
+    this.onChange = onChange;
+    this.held = new Set();
+  }
+
+  down(pointerId) {
+    this.held.add(pointerId);
+    this.input.press(this.code);
+    this.onChange(true);
+  }
+
+  up(pointerId) {
+    if (!this.held.delete(pointerId)) return;
+    if (this.held.size === 0) this.lift();
+  }
+
+  // Forget every finger: used when the page loses focus or play stops, since the
+  // browser may never send pointerup for those fingers.
+  releaseAll() {
+    if (this.held.size === 0) return;
+    this.held.clear();
+    this.lift();
+  }
+
+  lift() {
+    this.input.release(this.code);
+    this.onChange(false);
+  }
+}
+
 export class TouchPad {
   constructor(input, { onPause } = {}) {
     this.input = input;
+    this.buttons = [];
     this.root = document.createElement('div');
     this.root.id = 'touchpad';
     this.root.setAttribute('aria-hidden', 'true'); // keyboard users have real keys
@@ -33,7 +69,7 @@ export class TouchPad {
       el.textContent = b.label;
       el.tabIndex = -1;
       el.setAttribute('aria-label', b.aria);
-      this.bind(el, b.code);
+      this.buttons.push(this.bind(el, b.code));
       (b.side === 'l' ? left : right).appendChild(el);
     }
     const pause = document.createElement('button');
@@ -57,28 +93,32 @@ export class TouchPad {
     // The first real touch switches the UI into touch mode, even on hybrid laptops.
     window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.activate(); }, { capture: true });
     if (isTouchDevice()) this.activate();
+
+    // A finger still down when the app is switched away, the screen locks or the tab
+    // is hidden may never get its pointerup; without this the player keeps running.
+    const reset = () => this.releaseAll();
+    window.addEventListener('blur', reset);
+    window.addEventListener('pagehide', reset);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
   }
+
+  releaseAll() { for (const b of this.buttons) b.releaseAll(); }
 
   activate() { document.body.classList.add('touch'); }
 
   bind(el, code) {
-    const held = new Set();
-    const down = (e) => {
+    const button = new PadButton(this.input, code, (isDown) => el.classList.toggle('down', isDown));
+    el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       el.setPointerCapture?.(e.pointerId);
-      held.add(e.pointerId);
-      el.classList.add('down');
-      this.input.press(code);
+      button.down(e.pointerId);
       navigator.vibrate?.(8);
-    };
-    const up = (e) => {
-      if (!held.delete(e.pointerId)) return;
-      if (held.size === 0) { el.classList.remove('down'); this.input.release(code); }
-    };
-    el.addEventListener('pointerdown', down);
+    });
+    const up = (e) => button.up(e.pointerId);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
     el.addEventListener('lostpointercapture', up);
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    return button;
   }
 }
