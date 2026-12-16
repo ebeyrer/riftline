@@ -41,8 +41,6 @@ export const PLAYER_STYLE = [
 ];
 
 export const COOP = {
-  snap: 20,         // pixels beyond the edge of a legal opening
-  markerRadius: 18,
   entrySlack: 18,
   exitGrace: 0.32,  // seconds, only at the exit just used
   plateHold: 0.35,

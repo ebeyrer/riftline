@@ -89,7 +89,7 @@ export const SOLUTIONS = {
     if (fallFirst) yield* fallThenClimbBack(g, h, { edge: 13, floorY: 20, standX: 17.5 * T, ceilX: 12 * T + 10, floorAimX: 15 * T + 10, shelfY: 4 });
     yield* h.settle();
     yield* h.creepTo(13 * T + 4); // toes over the edge, to see the floor below
-    yield* h.rift(0, 14 * T + 2, 20 * T, { x: 14 * T, y: 20 * T, ny: -1 });
+    yield* h.rift(0, 14 * T, 20 * T, { x: 14 * T, y: 20 * T, ny: -1 });
     yield* h.rift(1, 20 * T, 7 * T - 6, { x: 20 * T, y: 7 * T, nx: -1 });
     if (fromShelf) {
       yield* h.until(() => h.b.x > 13 * T + 12, { right: true }, 120, 'stepping off the shelf');

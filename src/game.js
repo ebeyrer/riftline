@@ -266,18 +266,6 @@ export class Game {
     let dx = p.aimX - o.x, dy = p.aimY - o.y;
     if (Math.hypot(dx, dy) < 4) { dx = p.facing; dy = 0; }
     const ox = this.world.solidAt(Math.floor(o.x / TILE), Math.floor(o.y / TILE)) ? p.body.x : o.x;
-    // At a shallow angle a few vertical pixels can miss the floor by several
-    // tiles. Aim at the painted target, still stopping at the first solid.
-    if (this.mode === 'coop') {
-      for (const [tx, ty] of this.def.marks || []) {
-        const x = tx * TILE, y = ty * TILE;
-        if (Math.hypot(p.aimX - x, p.aimY - y) <= COOP.markerRadius) {
-          dx = x - ox;
-          dy = y - o.y;
-          break;
-        }
-      }
-    }
     return { ox, oy: o.y, hit: raycast(this.world, ox, o.y, dx, dy) };
   }
 
@@ -292,11 +280,11 @@ export class Game {
     p.lastSlot = slot;
     const color = p.style.portals[slot];
     const spot = this.portalSpot(p, slot, hit);
-    const end = this.mode === 'coop' && spot ? spot : hit;
-    this.beams.push({ x0: ox, y0: oy, x1: end.x, y1: end.y, color, t: 0 });
+    // The beam always ends where the shot hit; a rift that had to slide to fit eases over from there.
+    this.beams.push({ x0: ox, y0: oy, x1: hit.x, y1: hit.y, color, t: 0 });
     this.sound('portalShot', p.body.x, slot);
     if (spot) {
-      this.placePortal(p.idx, slot, spot);
+      this.placePortal(p.idx, slot, spot, hit);
       this.send({ t: 'portal', s: slot, p: { x: spot.x, y: spot.y, nx: spot.nx, ny: spot.ny } });
     } else {
       this.particles.burst(hit.x, hit.y, color, 12, { speed: 200, angle: Math.atan2(hit.ny, hit.nx), spread: 2.2, life: 0.3, size: 2 });
@@ -305,11 +293,13 @@ export class Game {
     }
   }
 
-  placePortal(owner, slot, spot) {
+  placePortal(owner, slot, spot, hit = spot) {
     const old = this.portals[owner][slot];
     if (old) this.closing.push({ ...old, t: 0 });
     const color = PLAYER_STYLE[owner].portals[slot];
-    this.portals[owner][slot] = { ...spot, owner, slot, color, born: this.time, link: null };
+    // slide: drawn offset from the hit point to the final centre (cosmetic only, at most half a rift).
+    const slide = spot.nx !== 0 ? hit.y - spot.y : hit.x - spot.x;
+    this.portals[owner][slot] = { x: spot.x, y: spot.y, nx: spot.nx, ny: spot.ny, owner, slot, color, born: this.time, link: null, slide };
     this.relink();
     this.particles.burst(spot.x, spot.y, color, 26, { speed: 260, angle: Math.atan2(spot.ny, spot.nx), spread: 2.4, life: 0.55, size: 3 });
     this.particles.ring(spot.x, spot.y, color, 48, 0.45);

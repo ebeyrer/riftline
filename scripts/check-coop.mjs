@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { COOP_LEVELS, BATTLE_LEVELS, parseLevel } from '../src/levels.js';
 import { World, moveBody, raycast, findPortalSpot } from '../src/world.js';
-import { PHYS, COOP, PLAYER_W, PLAYER_H, STEP, TILE, T } from '../src/constants.js';
+import { PHYS, COOP, PLAYER_W, PLAYER_H, STEP, TILE, T, PORTAL_LEN } from '../src/constants.js';
 
 const level = parseLevel(COOP_LEVELS[0]);
 const coop = new World(level);
@@ -9,12 +9,29 @@ const duel = new World({ ...level, mode: 'battle' });
 const edge = 10 * TILE;
 const shoot = (world, x, others = []) =>
   findPortalSpot(world, raycast(world, x, 500, 0, 1), others);
-const entry = shoot(coop, edge - COOP.snap);
+// Placement: a rift opens where the shot hits. The floor strip under handshake's plate is x 320..512.
+const strip = [edge, 16 * TILE];
+for (const world of [coop, duel]) {
+  // Mid-strip: centred exactly on the (rounded) hit point, not on a tile line or a marker.
+  for (const x of [400, 417.4, 433, 450]) assert.equal(shoot(world, x)?.x, Math.round(x), `centred on ${x}`);
+  // Near an end: slides along the same face just enough to fit, and still covers the hit point.
+  for (const x of [edge, edge + 5, edge + 31]) {
+    const s = shoot(world, x);
+    assert.equal(s.x, edge + PORTAL_LEN / 2, `slides in from ${x}`);
+    assert(Math.abs(s.x - x) <= PORTAL_LEN / 2);
+  }
+  assert.equal(shoot(world, strip[1] - 3)?.x, strip[1] - PORTAL_LEN / 2);
+  // Off the strip (metal) it fizzles: no jump onto the nearby panels.
+  for (const x of [edge - 1, edge - 20, strip[1] + 1]) assert.equal(shoot(world, x), null, `fizzles at ${x}`);
+  // Beside another rift: slides the minimum to sit flush; on top of it: fizzles.
+  const other = shoot(world, 470);
+  assert.equal(shoot(world, 410, [other])?.x, 470 - PORTAL_LEN);
+  assert.equal(shoot(world, 460, [other]), null);
+  assert.equal(shoot(world, 430, [other])?.x, 470 - PORTAL_LEN, 'a hit just beside it still fits');
+  assert.equal(shoot(world, 445, [other]), null, 'would have to slide past the hit point');
+}
+const entry = shoot(coop, edge + TILE);
 assert.equal(entry.x, edge + TILE);
-for (const dx of [-16, 16]) assert.equal(coop.tile(Math.floor((entry.x + dx) / TILE), 19), T.PANEL);
-assert.equal(shoot(coop, edge - COOP.snap - 1), null);
-assert.equal(shoot(coop, edge - 1, [entry]), null);
-assert.equal(shoot(duel, edge - 1), null);
 assert.equal(PHYS.portalExitMin, 260);
 assert.equal(PHYS.runSpeed, 270);
 assert.equal(PHYS.gravity, 1900);
@@ -51,6 +68,20 @@ assert.equal(direct.tp, 2);
 // Audio reads the mute preference at import time.
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '1' } });
 const { Game } = await import('../src/game.js');
+// The painted marks are hints only: aiming beside one does not bend the shot onto it.
+{
+  const room = new Game({ def: COOP_LEVELS[0], demo: true });
+  const p = room.players[0];
+  const [mx, my] = room.def.marks[0];
+  for (const dx of [-14, -6, 6, 14]) {
+    p.aimX = mx * TILE + dx; p.aimY = my * TILE + 4;
+    const { ox, oy, hit } = room.portalRay(p);
+    const want = raycast(room.world, ox, oy, p.aimX - ox, p.aimY - oy);
+    assert.equal(hit.x, want.x, 'ray follows the aim exactly');
+    room.shootPortal(p, 0);
+    assert.equal(room.portals[0][0].x, Math.round(hit.x), `aim ${dx} px from the mark opens at the hit, not the mark`);
+  }
+}
 const game = new Game({ def: COOP_LEVELS[1], demo: true });
 const [holder, runner] = game.players;
 holder.body.x = 2 * TILE;
@@ -68,7 +99,7 @@ const b = runner.body;
 runner.facing = 1;
 game.def.marks.forEach(([x, y], slot) => {
   runner.aimX = x * TILE;
-  runner.aimY = y * TILE - 10;
+  runner.aimY = y * TILE + 1; // the top edge of the marked panel
   game.shootPortal(runner, slot);
   assert.equal(game.portals[1][slot]?.x, x * TILE);
 });
@@ -218,5 +249,24 @@ for (const bad of [{ id: 'b', x: 1, y: 1, vx: Infinity, vy: 0 }, { id: {}, x: 1,
   assert.equal(cleanPeerMessage({ t: 'hello', name: { a: 1 }, v: 1 }, { role: 'host' }), null);
   assert.equal(cleanPeerMessage({ t: 'hello', name: 'n', v: 'old' }, { role: 'host' }).v, -1, 'a bad version still gets the mismatch reply');
   assert.equal(cleanPeerMessage({ t: 'error', msg: 'x'.repeat(5000) }, guest).msg.length, 120);
+}
+{
+  // Sync: a rift placed off the tile grid reaches the partner, through the peer-message gate,
+  // at exactly the same position (positions are whole pixels).
+  const wire = [[], []];
+  const peers = [0, 1].map((i) => new Game({ def: COOP_LEVELS[0], net: { send: (m) => wire[i].push(JSON.parse(JSON.stringify(m))) }, localIdx: i, round: 1 }));
+  const shots = [[0, 0, 417.3, 609], [0, 1, 830.6, 31], [1, 0, 333, 609], [1, 1, 709, 31]];
+  for (const [i, slot, x, y] of shots) {
+    const p = peers[i].players[i];
+    p.body.x = 15 * TILE; p.facing = 1;
+    p.aimX = x; p.aimY = y;
+    peers[i].shootPortal(p, slot);
+  }
+  for (const i of [0, 1]) for (const m of wire[i]) if (m.t === 'portal') peers[1 - i].onNet(m);
+  const where = (g) => g.portalList.map((q) => [q.owner, q.slot, q.x, q.y, q.nx, q.ny]).sort().join(' ');
+  assert.equal(peers[0].portalList.length, 4, where(peers[0]));
+  assert.equal(where(peers[0]), where(peers[1]), 'both peers hold the same rifts');
+  for (const q of peers[0].portalList) assert(Number.isInteger(q.x) && Number.isInteger(q.y));
+  console.log('synced rifts:', where(peers[1]));
 }
 console.log('Co-op placement, transit, duel isolation, plate delay and chamber routes, peer message validation passed');
