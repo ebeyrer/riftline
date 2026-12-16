@@ -12,6 +12,7 @@ export const SOLO_LEVELS = [
   {
     // Teaches: two rifts are one doorway. The ledge is 9 tiles up; a jump clears 3.
     id: 'link',
+    backdrop: 'dawn-cliffs',
     name: '01 · LINK',
     mode: 'coop',
     solo: true,
@@ -46,6 +47,7 @@ export const SOLO_LEVELS = [
     // to drop onto. Fall from the shelf into a floor rift and fly out of the hanging block.
     // The ceiling panel is the way back up after a fall without rifts.
     id: 'momentum',
+    backdrop: 'misty-forest',
     name: '02 · MOMENTUM',
     mode: 'coop',
     solo: true,
@@ -79,6 +81,7 @@ export const SOLO_LEVELS = [
     // Teaches: a cube holds a plate for you. The plate is up on the ledge, the cube is
     // down on the floor, so the cube has to travel through a rift.
     id: 'courier',
+    backdrop: 'flooded-ruins',
     name: '03 · COURIER',
     mode: 'coop',
     solo: true,
@@ -113,6 +116,7 @@ export const SOLO_LEVELS = [
     // channel under the floor. No straight shot reaches it: one rift goes on the wall,
     // the other on the pale wall down the hole, and the bolt comes out underneath.
     id: 'blindshot',
+    backdrop: 'crystal-cavern',
     name: '04 · BLIND SHOT',
     mode: 'coop',
     solo: true,
@@ -147,6 +151,7 @@ export const SOLO_LEVELS = [
     // exit is inside the bunker behind door A (cube on the plate) and door S (a bolt
     // through the channel under the right-hand floor).
     id: 'circuit',
+    backdrop: 'glass-lab',
     name: '05 · FULL CIRCUIT',
     mode: 'coop',
     solo: true,

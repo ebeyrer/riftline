@@ -106,6 +106,7 @@ export const BATTLE_LEVELS = [
 export const COOP_LEVELS = [
   {
     id: 'handshake',
+    backdrop: 'storm-sky',
     name: '01 · HANDSHAKE',
     mode: 'coop',
     hint: 'Hold A. Link the floor to the ceiling beyond the wall. Cross and hold the far A.',
@@ -122,6 +123,7 @@ export const COOP_LEVELS = [
   },
   {
     id: 'slingshot',
+    backdrop: 'dusk-canyon',
     name: '02 · SLINGSHOT',
     mode: 'coop',
     hint: 'Hold A. Link both marked floors through the door. Run right over the pad and shelf. Hold high A.',
@@ -141,6 +143,7 @@ export const COOP_LEVELS = [
   },
   {
     id: 'freight',
+    backdrop: 'aurora-night',
     name: '03 · FREIGHT',
     mode: 'coop',
     hint: 'Rift up for the cube. Close rifts. Shift or FIRE to grab. Cube on A, partner on B, then hold far B.',
@@ -172,7 +175,7 @@ export function parseLevel(def) {
   const grid = new Uint8Array(COLS * ROWS);
   const key = new Array(COLS * ROWS).fill(null);
   const lv = {
-    id: def.id, name: def.name, mode: def.mode, hint: def.hint || '',
+    id: def.id, backdrop: def.backdrop, name: def.name, mode: def.mode, hint: def.hint || '',
     grid, key, spawns: [null, null], cubes: [], buttons: [], switches: [], doors: [], goals: [],
   };
   rows.forEach((row, ty) => {

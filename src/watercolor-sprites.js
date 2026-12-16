@@ -70,7 +70,7 @@ export class SpriteCache {
 // ---------- painting ----------
 
 // A rounded box whose edge wanders like a loaded brush.
-function blob(g, x, y, w, h, r, rnd, wobble = 0.8) {
+export function blob(g, x, y, w, h, r, rnd, wobble = 0.8) {
   r = Math.min(r, w / 2, h / 2);
   const pts = [];
   const corner = (cx, cy, a0) => { for (let k = 0; k <= 3; k++) { const a = a0 + k * Math.PI / 6; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };

@@ -1,3 +1,4 @@
+import { Backdrop, recipeFor } from './backdrops.js';
 import { Watercolor, pigment } from './watercolor.js';
 import { PaintedSprites, blit, legPose } from './watercolor-sprites.js';
 import { TILE, COLS, ROWS, T, WORLD_W, WORLD_H, PORTAL_LEN, MAX_HP, WIN_SCORE, PLAYER_STYLE } from './constants.js';
@@ -21,7 +22,7 @@ export class Renderer {
 
   setStyle(style) {
     this.paint = style === 'watercolor' ? (this.brushes ??= new Watercolor(this.ctx)) : null;
-    this.bg = this.makeBackground();
+    this.bg = this.backdrop = null;
     this.layerFor = null;
   }
 
@@ -136,6 +137,15 @@ export class Renderer {
     }
     g.restore();
     this.layer = c;
+    const recipe = this.paint && recipeFor(lv.backdrop);
+    if (recipe) {
+      this.bg = null;
+      const scale = Math.min(RES, Math.max(0.5, this.view.scale * this.view.dpr));
+      this.backdrop = new Backdrop(recipe, lv.id, this.paint.wash, scale);
+    } else {
+      this.backdrop = null;
+      this.bg ??= this.makeBackground();
+    }
     this.layerFor = game;
   }
 
@@ -195,11 +205,15 @@ export class Renderer {
     ctx.fillStyle = '#03050b';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     const sx = (Math.random() - 0.5) * game.shake, sy = (Math.random() - 0.5) * game.shake;
-    ctx.setTransform(v.dpr * v.scale, 0, 0, v.dpr * v.scale, v.dpr * (v.ox + sx * v.scale), v.dpr * (v.oy + sy * v.scale));
+    const pixelScale = v.dpr * v.scale;
+    const originX = v.dpr * v.ox + sx * pixelScale, originY = v.dpr * v.oy + sy * pixelScale;
+    ctx.setTransform(pixelScale, 0, 0, pixelScale, originX, originY);
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.clip();
 
-    ctx.drawImage(this.bg, 0, 0, WORLD_W, WORLD_H);
+    if (this.backdrop) this.backdrop.draw(ctx, game.players[game.localIdx]?.body, time, this.paint.motion.matches,
+      pixelScale, originX, originY);
+    else ctx.drawImage(this.bg, 0, 0, WORLD_W, WORLD_H);
     this.drawMotes(ctx, time);
     this.drawGoals(ctx, game, time);
     ctx.drawImage(this.layer, 0, 0, WORLD_W, WORLD_H);
