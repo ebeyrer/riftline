@@ -1,4 +1,5 @@
 import { Watercolor, pigment } from './watercolor.js';
+import { PaintedSprites, blit, legPose } from './watercolor-sprites.js';
 import { TILE, COLS, ROWS, T, WORLD_W, WORLD_H, PORTAL_LEN, MAX_HP, WIN_SCORE, PLAYER_STYLE } from './constants.js';
 import { drawGlow, hexA } from './fx.js';
 import { raycast, findPortalSpot } from './world.js';
@@ -428,6 +429,10 @@ export class Renderer {
       ctx.stroke();
     }
     ctx.restore();
+    if (this.paint) {
+      ctx.globalCompositeOperation = 'source-over';
+      blit(ctx, this.painted.rift(color), 0, 0, e);
+    }
     // Keep the rift pigment visible against pale panels.
     ctx.globalCompositeOperation = this.paint ? 'source-over' : 'lighter';
     ctx.strokeStyle = color;
@@ -449,6 +454,7 @@ export class Renderer {
   }
 
   drawCube(ctx, c, time) {
+    if (this.paint) return this.drawPaintedCube(ctx, c, time);
     const b = c.body;
     const s = b.w;
     ctx.save();
@@ -472,6 +478,7 @@ export class Renderer {
   }
 
   drawBolt(ctx, bolt) {
+    if (this.paint) return this.drawPaintedBolt(ctx, bolt);
     const color = this.paint ? pigment(bolt.color) : bolt.color;
     const b = bolt.body;
     ctx.save();
@@ -491,6 +498,7 @@ export class Renderer {
   }
 
   drawPlayer(ctx, game, p, time) {
+    if (this.paint) return this.drawPaintedPlayer(ctx, game, p, time);
     const st = p.style;
     const main = this.paint ? pigment(st.main) : st.main;
     if (!p.alive) return;
@@ -591,6 +599,100 @@ export class Renderer {
       }
       ctx.restore();
     }
+  }
+
+  // ---------- watercolor characters (pre-painted sprites, blitted) ----------
+  get painted() {
+    return (this.sprites ??= new PaintedSprites(this.paint.wash));
+  }
+
+  drawPaintedPlayer(ctx, game, p, time) {
+    if (!p.alive) return;
+    const st = p.style, b = p.body, f = p.facing, sp = this.painted;
+    const main = pigment(st.main), variant = this.paint.phase;
+    // Wash-like motion: afterimages and a smear of pigment trailing a fast body.
+    const ghost = sp.ghost(main);
+    for (const tr of p.trail) {
+      ctx.globalAlpha = (1 - tr.t / 0.18) * 0.4;
+      blit(ctx, ghost, tr.x, tr.y);
+    }
+    const speed = Math.hypot(b.vx, b.vy);
+    if (speed > 380) {
+      const k = Math.min(1, (speed - 380) / 600);
+      ctx.globalAlpha = 0.22 * k;
+      blit(ctx, ghost, b.x - b.vx * 0.03, b.y - b.vy * 0.03);
+      drawGlow(ctx, main, b.x - b.vx * 0.05, b.y - b.vy * 0.05, 22, 0.35 * k, this.paint);
+    }
+    ctx.globalAlpha = 1;
+
+    const blink = p.invuln > 0 && Math.floor(time * 16) % 2 === 0;
+    const alpha = (blink ? 0.4 : 1) * (p.spawnFx > 0 ? 1 - p.spawnFx / 0.6 : 1);
+    ctx.save();
+    ctx.translate(b.x, b.y + b.h / 2);
+    ctx.scale(1 + p.squash, 1 - p.squash);
+    drawGlow(ctx, main, 0, -20, 34, 0.22 * alpha, this.paint);
+    ctx.globalAlpha = alpha;
+    const moving = b.onGround && Math.abs(b.vx) > 25;
+    blit(ctx, sp.legs(main, f, legPose(b.onGround, moving ? Math.sin(p.run) : 0)));
+    const hurt = p.hurtT > 0;
+    blit(ctx, sp.body(main, st.dark, f, hurt, pigment(st.portals[p.lastSlot]), variant));
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(ctx, main, f * 3, -38, 10, 0.55 * alpha, this.paint);
+    ctx.restore();
+
+    // arm + rift gun (unscaled, follows the aim)
+    const ox = b.x + f * 5, oy = b.y - 6;
+    const tipCol = pigment(game.mode === 'battle' ? st.main : st.portals[p.lastSlot]);
+    ctx.save();
+    ctx.globalAlpha = blink ? 0.4 : 1;
+    ctx.translate(ox, oy);
+    ctx.rotate(Math.atan2(p.aimY - oy, p.aimX - ox));
+    blit(ctx, sp.gun(tipCol, variant));
+    drawGlow(ctx, tipCol, 18, 0, 9, 0.75, this.paint);
+    ctx.restore();
+
+    if (game.net || game.mode === 'battle') {
+      ctx.save();
+      ctx.font = '600 10px ui-sans-serif, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = hexA(main, 0.9);
+      ctx.fillText(p.name, b.x, b.y - b.h / 2 - 16);
+      if (game.mode === 'battle') {
+        for (let i = 0; i < MAX_HP; i++) {
+          ctx.fillStyle = i < p.hp ? main : 'rgba(255,255,255,0.15)';
+          ctx.fillRect(b.x - 13 + i * 9, b.y - b.h / 2 - 12, 7, 3);
+        }
+      }
+      ctx.restore();
+    }
+  }
+
+  drawPaintedBolt(ctx, bolt) {
+    const color = pigment(bolt.color), b = bolt.body, t = bolt.trail, sp = this.painted;
+    const drop = sp.drop(color);
+    for (let i = 0; i < t.length; i++) {
+      const k = (i + 1) / t.length;
+      ctx.globalAlpha = k * 0.65;
+      blit(ctx, drop, t[i].x, t[i].y, 0.5 + k * 0.8);
+    }
+    ctx.globalAlpha = 1;
+    drawGlow(ctx, color, b.x, b.y, 18, 0.8, this.paint);
+    blit(ctx, sp.bolt(color), b.x, b.y);
+  }
+
+  drawPaintedCube(ctx, c, time) {
+    const b = c.body, sp = this.painted;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    if (c.spawnT > 0) ctx.globalAlpha = 1 - c.spawnT / 0.6;
+    const alpha = ctx.globalAlpha;
+    blit(ctx, sp.cube(b.w, this.paint.phase));
+    // A pigment stain rather than added light, under the mark, so the diamond stays legible.
+    drawGlow(ctx, '#9fffe0', 0, 0, 16, (c.heldBy >= 0 ? 0.45 : 0.25) * alpha, this.paint);
+    ctx.globalAlpha = alpha;
+    ctx.rotate(Math.PI / 4 + Math.sin(time * 2 + c.i) * 0.1);
+    blit(ctx, sp.mark());
+    ctx.restore();
   }
 
   drawBeams(ctx, game) {
