@@ -173,35 +173,41 @@ export function portalsOverlap(a, b) {
   return a.y === b.y && Math.abs(a.x - b.x) < PORTAL_LEN;
 }
 
-// Finds a legal 2-tile rift opening on the surface a ray hit, or null.
-export function findPortalSpot(world, hit, others) {
-  if (!hit || hit.miss) return null;
-  const snap = world.lv.mode === 'coop';
-  if (hit.tile !== T.PANEL && !(snap && hit.tile === T.METAL)) return null;
+// Opens a rift where the shot hits. The opening is centred on the hit point, then slid along the
+// same face only as far as it must go to fit on its strip of panels and clear of other rifts. It
+// never slides so far that it stops covering the point that was hit, so it never jumps to another
+// spot. A hit on anything but a usable panel (metal, a door, a panel with no room in front) fizzles.
+// Positions are whole pixels so both co-op peers hold exactly the same rift.
+export function findPortalSpot(world, hit, others = []) {
+  if (!hit || hit.miss || hit.tile !== T.PANEL) return null;
   const { tx, ty, nx, ny } = hit;
   const vert = nx !== 0;
-  const frac = vert ? hit.y / TILE - ty : hit.x / TILE - tx;
-  const first = frac < 0.5 ? -1 : 0;
-  // Search only along the struck face. Rank by distance to opening center.
-  const offsets = snap ? [-2, -1, 0, 1] : [first, first === -1 ? 0 : -1];
-  const distance = (o) => Math.abs(o + 1 - frac) * TILE;
-  if (snap) offsets.sort((a, b) => distance(a) - distance(b));
-  for (const o of offsets) {
-    if (snap && distance(o) > PORTAL_LEN / 2 + COOP.snap) continue;
-    let ok = true;
-    for (let k = o; k <= o + 1 && ok; k++) {
-      const ax = vert ? tx : tx + k, ay = vert ? ty + k : ty;
-      if (world.tile(ax, ay) !== T.PANEL) ok = false;
-      else if (!world.clearCell(ax + nx, ay + ny) || !world.clearCell(ax + 2 * nx, ay + 2 * ny)) ok = false;
-    }
-    if (!ok) continue;
-    const p = {
-      x: vert ? (nx > 0 ? (tx + 1) * TILE : tx * TILE) : (tx + o + 1) * TILE,
-      y: vert ? (ty + o + 1) * TILE : (ny > 0 ? (ty + 1) * TILE : ty * TILE),
-      nx, ny,
-    };
-    if (others.some((q) => q && portalsOverlap(p, q))) continue;
-    return p;
+  // Cell k along the struck face: a panel with two clear cells in front of it.
+  const usable = (k) => {
+    const ax = vert ? tx : k, ay = vert ? k : ty;
+    return world.tile(ax, ay) === T.PANEL && world.clearCell(ax + nx, ay + ny) && world.clearCell(ax + 2 * nx, ay + 2 * ny);
+  };
+  const k0 = vert ? ty : tx;
+  if (!usable(k0)) return null;
+  let lo = k0, hi = k0;
+  while (usable(lo - 1)) lo--;
+  while (usable(hi + 1)) hi++;
+  const half = PORTAL_LEN / 2;
+  const face = vert ? (nx > 0 ? (tx + 1) * TILE : tx * TILE) : (ny > 0 ? (ty + 1) * TILE : ty * TILE);
+  // Centres that fit on the strip, minus the stretches other rifts on this face rule out.
+  let ranges = [[lo * TILE + half, (hi + 1) * TILE - half]];
+  for (const q of others) {
+    if (!q || q.nx !== nx || q.ny !== ny || (vert ? q.x : q.y) !== face) continue;
+    const c = vert ? q.y : q.x;
+    ranges = ranges.flatMap(([a, b]) => [[a, Math.min(b, c - PORTAL_LEN)], [Math.max(a, c + PORTAL_LEN), b]]);
   }
-  return null;
+  const at = Math.round(vert ? hit.y : hit.x);
+  let best = null;
+  for (const [a, b] of ranges) {
+    if (a > b) continue;
+    const c = Math.min(b, Math.max(a, at));
+    if (best === null || Math.abs(c - at) < Math.abs(best - at)) best = c;
+  }
+  if (best === null || Math.abs(best - at) > half) return null;
+  return vert ? { x: face, y: best, nx, ny } : { x: best, y: face, nx, ny };
 }

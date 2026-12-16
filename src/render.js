@@ -50,6 +50,15 @@ export class Renderer {
     return { x: (cx - v.ox) / v.scale, y: (cy - v.oy) / v.scale };
   }
 
+  // A world box given by its centre and size (a body), as a rectangle in CSS pixels.
+  toScreenBox({ x, y, w, h }) {
+    const v = this.view;
+    return {
+      left: v.ox + (x - w / 2) * v.scale, right: v.ox + (x + w / 2) * v.scale,
+      top: v.oy + (y - h / 2) * v.scale, bottom: v.oy + (y + h / 2) * v.scale,
+    };
+  }
+
   // ---------- static layers ----------
   makeBackground() {
     const c = document.createElement('canvas');
@@ -421,7 +430,10 @@ export class Renderer {
     const vert = p.nx !== 0;
     const half = (PORTAL_LEN / 2) * e;
     const depth = 7;
-    const cx = p.x + p.nx * 4, cy = p.y + p.ny * 4;
+    // A rift that had to slide to fit its strip eases from the hit point to its centre (~0.12 s).
+    const k = p.slide ? Math.max(0, 1 - (time - p.born) / 0.12) ** 2 : 0;
+    const off = p.slide * k || 0;
+    const cx = p.x + p.nx * 4 + (vert ? 0 : off), cy = p.y + p.ny * 4 + (vert ? off : 0);
     ctx.save();
     ctx.translate(cx, cy);
     if (!vert) ctx.rotate(Math.PI / 2);

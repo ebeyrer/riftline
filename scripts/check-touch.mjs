@@ -3,7 +3,9 @@
 const listeners = {};
 globalThis.window = { addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); } };
 const { Input } = await import('../src/input.js');
-const { PadButton } = await import('../src/touch.js');
+const { PadButton, coveredBy, UNCOVER_MARGIN } = await import('../src/touch.js');
+const { Renderer } = await import('../src/render.js');
+const { WORLD_W, WORLD_H, TILE, PLAYER_W, PLAYER_H } = await import('../src/constants.js');
 
 let fails = 0;
 const ok = (c, msg) => { if (!c) { fails++; console.error('FAIL', msg); } else console.log('ok  ', msg); };
@@ -75,6 +77,39 @@ const blur = () => listeners.blur?.forEach((fn) => fn());
   fire.releaseAll();
   fire.releaseAll();
   ok(!input.snapshot().fire, 'reset releases a held button');
+}
+
+// ---------- the pad must not hide the player ----------
+// Rectangles as the browser reports them: { left, top, right, bottom } in CSS pixels.
+const rect = (x, y, w, h) => ({ left: x, top: y, right: x + w, bottom: y + h });
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+{
+  const btn = [rect(100, 300, 76, 76)];
+  ok(same(coveredBy(btn, rect(120, 320, 12, 21)), [true]), 'a button over the character is marked');
+  ok(same(coveredBy(btn, rect(400, 100, 12, 21)), [false]), 'a button far from the character is not');
+  ok(same(coveredBy(btn, null), [false]) && same(coveredBy([], rect(0, 0, 1, 1)), []), 'no character (dead, or no game) marks nothing');
+  const gap = UNCOVER_MARGIN - 1;
+  ok(same(coveredBy(btn, rect(100 - 12 - gap, 320, 12, 21)), [true]), 'a button fades just before the character reaches it');
+  ok(same(coveredBy(btn, rect(100 - 12 - UNCOVER_MARGIN - 1, 320, 12, 21)), [false]), 'but not from further away than the margin');
+  ok(same(coveredBy(btn, rect(120, 300 - 21 - UNCOVER_MARGIN - 1, 12, 21)), [false]), 'the margin applies above the button too');
+}
+
+{
+  // A 844 x 390 phone held sideways, with the pad where style.css puts it there.
+  // Solo chamber 1 spawns the player at column 4, standing on the floor at row 18.
+  const w = 844, h = 390;
+  const scale = Math.min(w / WORLD_W, h / WORLD_H);
+  const view = { scale, ox: (w - WORLD_W * scale) / 2, oy: (h - WORLD_H * scale) / 2, dpr: 2 };
+  const toScreenBox = (body) => Renderer.prototype.toScreenBox.call({ view }, body);
+  const pad = [rect(14, 300, 76, 76), rect(100, 300, 76, 76), rect(692, 238, 64, 64), rect(766, 238, 64, 64), rect(618, 312, 138, 64), rect(766, 312, 64, 64), rect(618, 258, 64, 44), rect(400, 340, 44, 36)];
+  const body = (x, y) => ({ x, y, w: PLAYER_W, h: PLAYER_H });
+  const spawn = toScreenBox(body(4.5 * TILE, 18 * TILE - PLAYER_H / 2));
+  ok(Math.abs(spawn.bottom - (18 * TILE) * scale) < 0.01 && Math.abs((spawn.left + spawn.right) / 2 - (view.ox + 4.5 * TILE * scale)) < 0.01, 'toScreenBox maps a body to the pixels the renderer draws it at');
+  ok(same(coveredBy(pad, spawn), [false, true, false, false, false, false, false, false]), 'phone, chamber 1 spawn: only the move-right button fades');
+  ok(coveredBy(pad, toScreenBox(body(20 * TILE, 10 * TILE))).every((v) => !v), 'phone, middle of the arena: the whole pad stays solid');
+  const right = coveredBy(pad, toScreenBox(body(34 * TILE, 18 * TILE - PLAYER_H / 2)));
+  ok(right[4] && !right[0] && !right[1] && !right[7], 'phone, floor on the right: FIRE fades, the move buttons and pause do not');
 }
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nall touch checks passed');
