@@ -1,4 +1,4 @@
-import { TILE, COLS, ROWS, T, PHYS, PORTAL_LEN } from './constants.js';
+import { TILE, COLS, ROWS, T, PHYS, COOP, PLAYER_W, PORTAL_LEN } from './constants.js';
 
 export class World {
   constructor(lv) {
@@ -85,8 +85,16 @@ function axisMove(b, isX, d, world, portals, res) {
     const crossing = dir > 0 ? oldLead <= f + 0.5 && newLead > f : oldLead >= f - 0.5 && newLead < f;
     if (!crossing) continue;
     const along = isX ? p.y : p.x;
-    if (Math.abs(other - along) <= PORTAL_LEN / 2 - halfO + 3) {
+    const assist = world.lv.mode === 'coop' && b.w === PLAYER_W;
+    if (assist && b.exitTime > 0 && b.exitPortal === p) continue;
+    if (Math.abs(other - along) <= PORTAL_LEN / 2 - halfO + (assist ? COOP.entrySlack : 3)) {
       res.tp.push({ from: p, to: p.link, x: b.x, y: b.y });
+      // Center at the crossing only. Leave both velocity components alone.
+      if (assist) {
+        if (isX) b.y = along; else b.x = along;
+        b.exitPortal = p.link;
+        b.exitTime = COOP.exitGrace;
+      }
       teleport(b, p, p.link);
       return true;
     }
@@ -121,6 +129,10 @@ function axisMove(b, isX, d, world, portals, res) {
 // Moves a body through the grid, crossing linked portals. Substeps keep each move under 6px.
 export function moveBody(b, dt, world, portals, stopOnHit = false) {
   const res = { hit: false, hitX: 0, hitY: 0, pad: false, tp: [], landSpeed: 0, impact: 0 };
+  if (b.exitTime > 0) {
+    b.exitTime -= dt;
+    if (b.exitTime <= 0) b.exitPortal = null;
+  }
   b.onGround = false;
   let remaining = dt;
   let guard = 0;
@@ -163,12 +175,19 @@ export function portalsOverlap(a, b) {
 
 // Finds a legal 2-tile rift opening on the surface a ray hit, or null.
 export function findPortalSpot(world, hit, others) {
-  if (!hit || hit.miss || hit.tile !== T.PANEL) return null;
+  if (!hit || hit.miss) return null;
+  const snap = world.lv.mode === 'coop';
+  if (hit.tile !== T.PANEL && !(snap && hit.tile === T.METAL)) return null;
   const { tx, ty, nx, ny } = hit;
   const vert = nx !== 0;
   const frac = vert ? hit.y / TILE - ty : hit.x / TILE - tx;
   const first = frac < 0.5 ? -1 : 0;
-  for (const o of [first, first === -1 ? 0 : -1]) {
+  // Search only along the struck face. Rank by distance to opening center.
+  const offsets = snap ? [-2, -1, 0, 1] : [first, first === -1 ? 0 : -1];
+  const distance = (o) => Math.abs(o + 1 - frac) * TILE;
+  if (snap) offsets.sort((a, b) => distance(a) - distance(b));
+  for (const o of offsets) {
+    if (snap && distance(o) > PORTAL_LEN / 2 + COOP.snap) continue;
     let ok = true;
     for (let k = o; k <= o + 1 && ok; k++) {
       const ax = vert ? tx : tx + k, ay = vert ? ty + k : ty;

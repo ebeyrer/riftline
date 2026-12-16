@@ -23,6 +23,12 @@ No account or install is necessary.
 
 Choose **Watercolor** (default) or **Clean** in the main menu with the Look selector. Tab to it and use the arrow keys to switch. Your browser remembers your choice locally. Reduced motion freezes the hand-drawn outlines. If frames stay slower than 20 ms for about two seconds, the game switches to Clean until you reload or select Watercolor again.
 
+## Level editor
+
+Open **Level editor** from the main menu (or go to `/editor.html`). Paint pale panels, dark alloy, plasma, launch pads, exits, plates, doors, cubes and the two spawns on the grid. Number keys `1`–`9` and `Q` `W` `L` pick tools, `C` switches the plate/door letter, right-click erases, and `Ctrl`/`⌘` `Z` undoes. Use **Link** to click a plate and then the door it should open.
+
+Press **Play** (or `P`) to test the level alone right away, and `Esc` to go back to editing. Levels save in this browser, export and import as JSON, and fit in a share link.
+
 ## Controls
 
 | Input | Action |

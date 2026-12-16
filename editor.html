@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#03050b" />
+  <title>RIFTLINE — Level editor</title>
+  <meta name="description" content="Build your own RIFTLINE chamber, test it right away, and share it as a link." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+  <header class="ed-top">
+    <a class="ed-logo" href="/" title="Back to the game"><span class="logo-a">RIFT</span><span class="logo-b">LINE</span></a>
+    <h1>Level editor</h1>
+    <div class="ed-top-actions">
+      <button class="btn" id="undo" aria-keyshortcuts="Control+Z Meta+Z" title="Undo (Ctrl/⌘ Z)">Undo</button>
+      <button class="btn" id="redo" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y" title="Redo (Ctrl/⌘ Shift Z)">Redo</button>
+      <label class="ed-look">Look
+        <select id="look">
+          <option value="watercolor">Watercolor</option>
+          <option value="clean">Clean</option>
+        </select>
+      </label>
+      <button class="btn primary" id="play" aria-keyshortcuts="P" title="Test the level (P)">▶ Play</button>
+    </div>
+  </header>
+
+  <p class="ed-touch-note" id="touch-note" hidden>The editor is built for a mouse and keyboard. You can paint with a finger, but testing a level needs a keyboard.</p>
+
+  <main class="ed-main">
+    <nav class="ed-tools" aria-label="Editor tools">
+      <h2>Tools</h2>
+      <div id="tools" role="group" aria-label="Paint tool"></div>
+      <h2 id="channel-label">Channel</h2>
+      <div class="ed-channels" id="channels" role="group" aria-labelledby="channel-label"></div>
+      <p class="ed-fine">Plates and doors with the same letter are linked: a door opens while any of its plates is pressed. Use <b>Link</b> to click a plate, then a door.</p>
+      <p class="ed-fine">Right-click or <kbd>Delete</kbd> erases.</p>
+    </nav>
+
+    <div class="ed-stage" id="stage">
+      <canvas id="game" tabindex="0" aria-label="Level grid. Arrow keys move the cursor; Space or Enter uses the current tool; Delete erases." aria-describedby="status"></canvas>
+      <div class="ed-play-hud" id="play-hud"><kbd>Esc</kbd> back to the editor · <kbd>A</kbd><kbd>D</kbd> move · <kbd>W</kbd> jump · click / <kbd>Q</kbd> <kbd>E</kbd> rifts · <kbd>Shift</kbd> grab / fire · <kbd>R</kbd> close rifts</div>
+    </div>
+
+    <aside class="ed-side" aria-label="Level settings and files">
+      <section class="card">
+        <h2>Level</h2>
+        <label class="field"><span>Name</span><input id="lv-name" maxlength="32" autocomplete="off" spellcheck="false" /></label>
+        <label class="field"><span>Mode</span>
+          <select id="lv-mode">
+            <option value="coop">Co-op chamber (reach the exit)</option>
+            <option value="battle">Duel arena</option>
+          </select>
+        </label>
+        <label class="field"><span>Hint shown at the start</span><input id="lv-hint" maxlength="160" autocomplete="off" /></label>
+        <fieldset class="ed-size">
+          <legend>Size in tiles (12–40 × 8–22)</legend>
+          <label>W <input id="lv-w" type="number" min="12" max="40" inputmode="numeric" /></label>
+          <label>H <input id="lv-h" type="number" min="8" max="22" inputmode="numeric" /></label>
+          <button class="btn" id="lv-resize">Resize</button>
+        </fieldset>
+        <div class="row"><button class="btn" id="new">New blank</button></div>
+        <div class="row">
+          <select id="builtin" aria-label="Built-in level to copy"></select>
+          <button class="btn" id="open-builtin">Open copy</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Saved on this device</h2>
+        <div class="row">
+          <button class="btn primary" id="save">Save as “<span id="save-name"></span>”</button>
+        </div>
+        <ul class="ed-slots" id="slots" aria-label="Saved levels"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Share and export</h2>
+        <div class="row">
+          <button class="btn" id="share">Copy share link</button>
+          <button class="btn" id="export">Export JSON</button>
+          <button class="btn" id="download">Download .json</button>
+        </div>
+        <label class="field"><span>Share link</span><input id="share-out" readonly /></label>
+        <label class="field"><span>Level JSON (paste here to import)</span><textarea id="json" rows="6" spellcheck="false"></textarea></label>
+        <div class="row">
+          <button class="btn" id="import">Import JSON</button>
+          <label class="btn ed-file">Open file…<input type="file" id="file" accept=".json,application/json" /></label>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div class="ed-status" id="status" role="status" aria-live="polite"></div>
+
+  <div id="dialog" class="ed-dialog" hidden>
+    <div class="panel" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <h2 id="dialog-title"></h2>
+      <p id="dialog-text"></p>
+      <div class="row center" id="dialog-buttons"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/editor.js"></script>
+</body>
+</html>
