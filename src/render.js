@@ -43,6 +43,27 @@ export class Renderer {
     this.canvas.style.height = h + 'px';
     const scale = Math.min(w / WORLD_W, h / WORLD_H);
     this.view = { scale, ox: (w - WORLD_W * scale) / 2, oy: (h - WORLD_H * scale) / 2, dpr };
+    this.rescaleBackdrop();
+  }
+
+  backdropScale() {
+    return Math.min(RES, Math.max(0.5, this.view.scale * this.view.dpr));
+  }
+
+  // After a resize, repaint the backdrop at the new pixel scale once resizing settles.
+  // Until then the old layers are drawn scaled.
+  rescaleBackdrop() {
+    clearTimeout(this.rescaleTimer);
+    if (!this.backdrop) return;
+    this.rescaleTimer = setTimeout(() => {
+      const b = this.backdrop;
+      const lv = this.layerFor?.lv;
+      if (!b || !lv || b.scale === this.backdropScale()) return;
+      const fresh = new Backdrop(recipeFor(lv.backdrop), lv.id, this.paint.wash, this.backdropScale());
+      fresh.key = `${lv.backdrop}/${lv.id}/${fresh.scale}`;
+      fresh.offset = b.offset;
+      this.backdrop = fresh;
+    }, 250);
   }
 
   toWorld(cx, cy) {
@@ -149,8 +170,13 @@ export class Renderer {
     const recipe = this.paint && recipeFor(lv.backdrop);
     if (recipe) {
       this.bg = null;
-      const scale = Math.min(RES, Math.max(0.5, this.view.scale * this.view.dpr));
-      this.backdrop = new Backdrop(recipe, lv.id, this.paint.wash, scale);
+      // Painting the layers is slow; reuse them while the chamber, recipe and scale stay put
+      // (the editor rebuilds its preview game on every edit).
+      const key = `${lv.backdrop}/${lv.id}/${this.backdropScale()}`;
+      if (this.backdrop?.key !== key) {
+        this.backdrop = new Backdrop(recipe, lv.id, this.paint.wash, this.backdropScale());
+        this.backdrop.key = key;
+      }
     } else {
       this.backdrop = null;
       this.bg ??= this.makeBackground();

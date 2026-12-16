@@ -4,6 +4,7 @@ import { BACKDROP_IDS, LAYER_IDS, recipeFor, parallax, paintLayer, Backdrop } fr
 import { SOLO_LEVELS } from '../src/levels-solo.js';
 import { COOP_LEVELS, BATTLE_LEVELS, parseLevel } from '../src/levels.js';
 import { WORLD_W, WORLD_H } from '../src/constants.js';
+import { blankLevel, withMeta, encodeShare, decodeShare, levelToJSON, levelFromJSON, levelFromDef, toDef } from '../src/level-codec.js';
 
 // Record paths, gradient stops, transforms and style changes without a DOM.
 function fingerprint(spec, seed) {
@@ -82,4 +83,24 @@ scene.draw({
   },
 }, extreme, 11, false, 1, 0.4, 0.7);
 assert.equal(nativeDraws, 4);
+// Every recipe has a far wash, at least one mid layer and an edge glaze that never
+// travels more than the canvas padding.
+for (const id of BACKDROP_IDS) {
+  const recipe = recipeFor(id);
+  assert.ok(recipe.length >= 3, id);
+  assert.ok(['mist', 'shade'].includes(recipe.at(-1).id), `${id} ends with an edge glaze`);
+}
+
+// The editor keeps a chosen backdrop through JSON, share links and test play, and
+// drops unknown ids to the plain wash.
+const picked = withMeta(blankLevel(), { backdrop: 'aurora-night' });
+assert.equal(picked.backdrop, 'aurora-night');
+assert.equal(levelFromJSON(levelToJSON(picked)).backdrop, 'aurora-night');
+assert.equal(decodeShare(encodeShare(picked)).backdrop, 'aurora-night');
+assert.equal(decodeShare(encodeShare(blankLevel())).backdrop, '');
+assert.equal(encodeShare(blankLevel()).split('.').length, 7);
+assert.equal(toDef(picked).backdrop, 'aurora-night');
+assert.equal(withMeta(blankLevel(), { backdrop: 'constructor' }).backdrop, '');
+assert.equal(levelFromDef(COOP_LEVELS[0]).backdrop, COOP_LEVELS[0].backdrop);
+assert.throws(() => decodeShare(encodeShare(blankLevel()) + '.<b>'));
 console.log('Backdrop checks passed');

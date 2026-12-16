@@ -11,9 +11,10 @@ export const BACKDROPS = {
   'storm-sky': [layer('overcast', '#8191ac'), layer('squall', '#222944'), layer('hills', '#182946'), layer('shade', '#181e39')],
   'misty-forest': [layer('overcast', '#aac2aa'), layer('hills', '#426561'), layer('pines', '#102e40'), layer('mist', '#dfebce')],
   'dusk-canyon': [layer('sun', '#cf806b'), layer('mesas', '#843f49'), layer('cliffs', '#432d49'), layer('shade', '#351e38')],
-  'aurora-night': [layer('aurora', '#77cbaa'), layer('hills', '#19203e'), layer('pines', '#080f28')],
+  'aurora-night': [layer('aurora', '#77cbaa'), layer('hills', '#19203e'), layer('pines', '#080f28'), layer('shade', '#0b1330')],
   'glass-lab': [layer('depths', '#7699ac'), layer('pipes', '#172f4b'), layer('glass', '#b7dfdd'), layer('shade', '#122345')],
 };
+export const EDGE_LAYERS = ['mist', 'shade'];
 export const BACKDROP_IDS = Object.keys(BACKDROPS);
 export const recipeFor = id => BACKDROP_IDS.includes(id) ? BACKDROPS[id] : null;
 
@@ -230,8 +231,10 @@ export class Backdrop {
       const g = canvas.getContext('2d');
       g.scale(canvas.width/width,canvas.height/height);
       paintLayer(g,spec,chamber,wash);
-      const edge = spec.id === 'mist' || spec.id === 'shade';
-      return { canvas, travel: edge ? 20 : [5,10,15][i] };
+      // Far layers barely move; the edge glaze moves most, and nothing travels past 20 px
+      // (PAD keeps the canvas covered at full travel).
+      const edge = EDGE_LAYERS.includes(spec.id);
+      return { canvas, travel: edge ? 20 : [5,10,15][Math.min(i,2)] };
     });
     this.offset = { x: 0, y: 0 };
   }

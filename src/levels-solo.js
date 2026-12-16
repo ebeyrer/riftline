@@ -190,6 +190,7 @@ export const SOLO_LEVELS = [
     // it only bumps your head. Rift the pale roof over it and the pale floor by the ledge, and
     // the throw comes out under the ledge instead. A short throw drops you back in for another go.
     id: 'updraft',
+    backdrop: 'dawn-cliffs',
     name: '06 · UPDRAFT',
     mode: 'coop',
     solo: true,
@@ -224,6 +225,7 @@ export const SOLO_LEVELS = [
     // while you stand on it, 24 tiles away. Shoot a rift through the open door onto the back
     // wall, step off, open the other one on the left wall and walk in.
     id: 'keyhole',
+    backdrop: 'glass-lab',
     name: '07 · KEYHOLE',
     mode: 'coop',
     solo: true,
@@ -259,6 +261,7 @@ export const SOLO_LEVELS = [
     // slot one tile high. Drop the cube on the pad: it rides through the roof rift, shoots out
     // of the left wall and slides all the way in. A weak throw stops short; T restarts.
     id: 'airmail',
+    backdrop: 'dusk-canyon',
     name: '08 · AIRMAIL',
     mode: 'coop',
     solo: true,
@@ -293,6 +296,7 @@ export const SOLO_LEVELS = [
     // is out in the hall. Keyhole a rift into the storeroom, step in through the post, and carry
     // the cube back out to plate b, which holds the exit door B.
     id: 'handoff',
+    backdrop: 'flooded-ruins',
     name: '09 · HANDOFF',
     mode: 'coop',
     solo: true,
@@ -328,6 +332,7 @@ export const SOLO_LEVELS = [
     // roof and floor and you fall forever. While falling, move rift A from the roof to the pit
     // floor: you shoot up out of it. One fall is too slow to reach the ledge; two is enough.
     id: 'freefall',
+    backdrop: 'aurora-night',
     name: '10 · FREEFALL',
     mode: 'coop',
     solo: true,
@@ -362,6 +367,7 @@ export const SOLO_LEVELS = [
     // floor under the pale roof. Rift both and it falls forever; after a lap or two move the
     // roof rift to the low wall and it shoots down the trench and the long slot to plate a.
     id: 'catapult',
+    backdrop: 'crystal-cavern',
     name: '11 · CATAPULT',
     mode: 'coop',
     solo: true,
@@ -396,6 +402,7 @@ export const SOLO_LEVELS = [
     // to full speed and super-jump up to the shelf with it. The cube holds door A. Past it,
     // jump the hole, rift its pale wall and the post, and bend a bolt under the floor to the switch.
     id: 'overdrive',
+    backdrop: 'storm-sky',
     name: '12 · OVERDRIVE',
     mode: 'coop',
     solo: true,
