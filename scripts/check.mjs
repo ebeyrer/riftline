@@ -1,7 +1,9 @@
 // Headless checks: level validity and core physics (portal transit, pads, collisions).
 import { BATTLE_LEVELS, COOP_LEVELS, parseLevel } from '../src/levels.js';
 import { World, moveBody, raycast, findPortalSpot } from '../src/world.js';
-import { PHYS, PLAYER_W, PLAYER_H, TILE, T } from '../src/constants.js';
+import { PHYS, PLAYER_W, PLAYER_H, TILE, T, PLAYER_STYLE } from '../src/constants.js';
+import { pigment } from '../src/watercolor.js';
+import { SpriteCache, SPRITE_LIMIT, keys as sprites, legPose, hash } from '../src/watercolor-sprites.js';
 
 let fails = 0;
 const ok = (c, msg) => { if (!c) { fails++; console.error('FAIL', msg); } else console.log('ok  ', msg); };
@@ -120,6 +122,33 @@ for (const def of [...BATTLE_LEVELS, ...COOP_LEVELS]) {
     sim(fr, p, [shelf, floor], 1.5);
     ok(p.tp === 1 && p.onGround && p.y < 9 * TILE, `freight: dropping through lands on the cube shelf (${p.x.toFixed(0)},${p.y.toFixed(0)})`);
   }
+}
+
+// Watercolor character sprites: cache keys are deterministic and the set stays small.
+{
+  let built = 0;
+  const cache = new SpriteCache((key) => ({ key, n: ++built }));
+  const seen = new Set();
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 20000; i++) {
+    const st = PLAYER_STYLE[i % 2], f = rnd() < 0.5 ? 1 : -1, variant = Math.floor(rnd() * 6);
+    const main = pigment(st.main), pose = legPose(rnd() < 0.8, Math.sin(rnd() * 40));
+    const k = [
+      sprites.body(main, st.dark, f, rnd() < 0.2, pigment(st.portals[i % 2 ? 0 : 1]), variant),
+      sprites.body(main, st.dark, f, false, pigment(st.portals[(i >> 1) % 2]), variant),
+      sprites.legs(main, f, pose), sprites.gun(main, variant), sprites.gun(pigment(st.portals[i % 2]), variant),
+      sprites.ghost(main), sprites.bolt(main), sprites.drop(main), sprites.cube(variant), sprites.mark(),
+      sprites.rift(pigment(st.portals[(i >> 2) % 2])),
+    ];
+    for (const key of k) { seen.add(key); cache.get(key); }
+  }
+  ok(seen.size <= SPRITE_LIMIT, `watercolor sprites: ${seen.size} distinct painted sprites fit the cache (${SPRITE_LIMIT})`);
+  ok(built === seen.size && cache.size === seen.size, `watercolor sprites: each sprite is painted once (${built} paints)`);
+  ok(hash('body/x') === hash('body/x') && hash('body/x') !== hash('body/y'), 'watercolor sprites: paint seeds are stable per sprite');
+  const small = new SpriteCache((key) => key, 4);
+  for (let i = 0; i < 50; i++) small.get(`k${i}`);
+  ok(small.size === 4, 'watercolor sprites: cache never grows past its limit');
 }
 
 console.log(fails ? `\n${fails} check(s) failed` : '\nall checks passed');

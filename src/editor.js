@@ -8,10 +8,10 @@ import { Renderer, formatTime } from './render.js';
 import { Input } from './input.js';
 import { unlockAudio, toggleMute } from './audio.js';
 import * as C from './level-codec.js';
+import { storedLook, saveLook } from './look.js';
 
 const $ = (s) => document.querySelector(s);
 const STORE = 'riftline.editor';
-const LOOK_KEY = 'riftline.look';
 const MAX_SLOTS = 24;
 const MAX_UNDO = 200;
 const KEY_COLOR = { A: '#ff5470', B: '#46ffa8' };
@@ -100,7 +100,7 @@ function makePreview(level) {
 // ---------- state ----------
 const canvas = $('#game');
 const look = $('#look');
-try { if (localStorage.getItem(LOOK_KEY) === 'clean') look.value = 'clean'; } catch { /* storage off */ }
+look.value = storedLook(() => window.localStorage);
 const renderer = new EditorRenderer(canvas, look.value);
 const input = new Input(canvas, renderer);
 input.enabled = false;
@@ -655,7 +655,7 @@ canvas.addEventListener('blur', () => { ed.cursorOn = false; });
 // ---------- look ----------
 look.addEventListener('change', () => {
   renderer.setStyle(look.value);
-  try { localStorage.setItem(LOOK_KEY, look.value); } catch { /* session only */ }
+  saveLook(() => window.localStorage, look.value);
 });
 
 // ---------- overlay drawn over the game's renderer ----------
