@@ -1,5 +1,5 @@
 import {
-  TILE, T, PHYS, PLAYER_W, PLAYER_H, CUBE_S, BOLT_S, BOLT_SPEED, FIRE_COOLDOWN, MAX_HP,
+  TILE, T, PHYS, COOP, PLAYER_W, PLAYER_H, CUBE_S, BOLT_S, BOLT_SPEED, FIRE_COOLDOWN, MAX_HP,
   WIN_SCORE, RESPAWN_TIME, INVULN_TIME, PLAYER_STYLE, WORLD_H, PORTAL_LEN,
 } from './constants.js';
 import { parseLevel } from './levels.js';
@@ -54,6 +54,7 @@ export class Game {
     this.slowmo = 0;
     this.hurtFlash = 0;
     this.winner = -1;
+    this.releaseTime = {};
     this.buttonState = this.lv.buttons.map(() => false);
     this.cubes = this.lv.cubes.map((c, i) => ({ i, spawn: { ...c }, body: { x: c.x, y: c.y, w: CUBE_S, h: CUBE_S, vx: 0, vy: 0, onGround: false }, heldBy: -1, spawnT: 0 }));
     this.players = [0, 1].map((i) => this.makePlayer(i, names[i], bots[i]));
@@ -259,19 +260,40 @@ export class Game {
   }
 
   // ---------- portals ----------
-  shootPortal(p, slot) {
+  portalRay(p) {
     const o = this.gunOrigin(p);
     let dx = p.aimX - o.x, dy = p.aimY - o.y;
     if (Math.hypot(dx, dy) < 4) { dx = p.facing; dy = 0; }
     const ox = this.world.solidAt(Math.floor(o.x / TILE), Math.floor(o.y / TILE)) ? p.body.x : o.x;
-    const hit = raycast(this.world, ox, o.y, dx, dy);
+    // At a shallow angle a few vertical pixels can miss the floor by several
+    // tiles. Aim at the painted target, still stopping at the first solid.
+    if (this.mode === 'coop') {
+      for (const [tx, ty] of this.def.marks || []) {
+        const x = tx * TILE, y = ty * TILE;
+        if (Math.hypot(p.aimX - x, p.aimY - y) <= COOP.markerRadius) {
+          dx = x - ox;
+          dy = y - o.y;
+          break;
+        }
+      }
+    }
+    return { ox, oy: o.y, hit: raycast(this.world, ox, o.y, dx, dy) };
+  }
+
+  portalSpot(p, slot, hit) {
+    const others = this.portalList.filter((q) => !(q.owner === p.idx && q.slot === slot));
+    return findPortalSpot(this.world, hit, others);
+  }
+
+  shootPortal(p, slot) {
+    const { ox, oy, hit } = this.portalRay(p);
     if (!hit) return;
     p.lastSlot = slot;
     const color = p.style.portals[slot];
-    this.beams.push({ x0: ox, y0: o.y, x1: hit.x, y1: hit.y, color, t: 0 });
+    const spot = this.portalSpot(p, slot, hit);
+    const end = this.mode === 'coop' && spot ? spot : hit;
+    this.beams.push({ x0: ox, y0: oy, x1: end.x, y1: end.y, color, t: 0 });
     this.sound('portalShot', p.body.x, slot);
-    const others = this.portalList.filter((q) => !(q.owner === p.idx && q.slot === slot));
-    const spot = findPortalSpot(this.world, hit, others);
     if (spot) {
       this.placePortal(p.idx, slot, spot);
       this.send({ t: 'portal', s: slot, p: { x: spot.x, y: spot.y, nx: spot.nx, ny: spot.ny } });
@@ -513,7 +535,11 @@ export class Game {
     });
     const w = this.world;
     for (const key of Object.keys(w.doorOpen)) {
-      const want = !!pressedKeys[key];
+      let want = !!pressedKeys[key];
+      if (this.mode === 'coop') {
+        this.releaseTime[key] = want ? COOP.plateHold : Math.max(0, (this.releaseTime[key] || 0) - dt);
+        want = this.releaseTime[key] > 0;
+      }
       let open = want;
       if (!want && w.doorOpen[key]) {
         open = this.lv.doors.some((d) => d.key === key && bodies.some((b) => boxHit(b, { x: d.tx * TILE + 16, y: d.ty * TILE + 16, w: TILE, h: TILE })));
@@ -523,7 +549,7 @@ export class Game {
         const d = this.lv.doors.find((dd) => dd.key === key);
         this.sound('door', d ? d.tx * TILE : null);
       }
-      w.doorAnim[key] = approach(w.doorAnim[key], open ? 1 : 0, dt * 5);
+      w.doorAnim[key] = approach(w.doorAnim[key], open ? 1 : 0, dt * (this.mode === 'coop' ? COOP.doorRate : 5));
     }
   }
 

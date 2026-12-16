@@ -207,6 +207,18 @@ export class Renderer {
     this.drawPads(ctx, game, time);
     this.drawDoors(ctx, game, time);
     this.drawButtons(ctx, game);
+    if (game.mode === 'coop') {
+      for (const [x, y, ny] of game.def.marks || []) {
+        if (!game.portalList.some(p => p.y === y * TILE && Math.abs(p.x - x * TILE) <= PORTAL_LEN / 2)) {
+          this.arrow(ctx, x * TILE, y * TILE + ny * 9, 0, -ny, '#ffe27a');
+        }
+      }
+      for (const p of game.portalList) {
+        if (!p.link) continue;
+        const d = 22 + 5 * Math.sin(time * 5);
+        this.arrow(ctx, p.x + p.nx * d, p.y + p.ny * d, p.nx, p.ny, p.color);
+      }
+    }
     for (const c of game.closing) this.drawPortal(ctx, c, time, false, 1 - c.t / 0.3);
     for (const p of game.portalList) this.drawPortal(ctx, p, time, !!p.link, Math.min(1, (time - p.born) / 0.25));
     for (const c of game.cubes) this.drawCube(ctx, c, time);
@@ -712,14 +724,56 @@ export class Renderer {
     ctx.restore();
   }
 
+  arrow(ctx, x, y, nx, ny, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(ny, nx));
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-10, 0); ctx.lineTo(9, 0);
+    ctx.moveTo(1, -8); ctx.lineTo(9, 0); ctx.lineTo(1, 8);
+    ctx.lineWidth = 7; ctx.strokeStyle = '#142034'; ctx.stroke();
+    ctx.lineWidth = 4; ctx.strokeStyle = color; ctx.stroke();
+    ctx.restore();
+  }
+
+  drawPlacement(ctx, game, me, hit) {
+    const spots = [0, 1].map(slot => game.portalSpot(me, slot, hit));
+    const [a, b] = spots;
+    const shared = a && b && a.x === b.x && a.y === b.y;
+    for (const [slot, spot] of spots.entries()) {
+      if (!spot || (slot && shared)) continue;
+      ctx.save();
+      ctx.translate(spot.x + spot.nx * 4, spot.y + spot.ny * 4);
+      ctx.rotate(Math.atan2(spot.ny, spot.nx));
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8, PORTAL_LEN / 2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill();
+      ctx.strokeStyle = '#142034'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.strokeStyle = shared ? '#fff' : me.style.portals[slot];
+      ctx.setLineDash([7, 3]); ctx.lineWidth = 3; ctx.stroke();
+      ctx.restore();
+    }
+    if (!a && !b && !hit.miss) {
+      ctx.beginPath(); ctx.arc(hit.x, hit.y, 11, 0, Math.PI * 2);
+      ctx.fillStyle = '#491526'; ctx.fill();
+      ctx.strokeStyle = '#ff7885'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(hit.x - 5, hit.y - 5); ctx.lineTo(hit.x + 5, hit.y + 5);
+      ctx.moveTo(hit.x + 5, hit.y - 5); ctx.lineTo(hit.x - 5, hit.y + 5);
+      ctx.stroke();
+    }
+  }
+
   drawAim(ctx, game, me, time) {
     const o = game.gunOrigin(me);
     const dx = me.aimX - o.x, dy = me.aimY - o.y;
     if (Math.hypot(dx, dy) < 4) return;
-    const hit = raycast(game.world, o.x, o.y, dx, dy);
+    const coop = game.mode === 'coop';
+    const hit = coop ? game.portalRay(me).hit : raycast(game.world, o.x, o.y, dx, dy);
     if (!hit) return;
     const others = game.portalList;
-    const spot = findPortalSpot(game.world, hit, others.filter((q) => q.owner !== me.idx)) ;
+    const spot = !coop && findPortalSpot(game.world, hit, others.filter((q) => q.owner !== me.idx)) ;
     ctx.save();
     ctx.setLineDash([3, 7]);
     ctx.lineDashOffset = -time * 30;
@@ -727,7 +781,9 @@ export class Renderer {
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(hit.x, hit.y); ctx.stroke();
     ctx.setLineDash([]);
-    if (spot) {
+    if (coop) {
+      this.drawPlacement(ctx, game, me, hit);
+    } else if (spot) {
       ctx.strokeStyle = 'rgba(255,255,255,0.45)';
       ctx.lineWidth = 2;
       const t1x = -spot.ny * PORTAL_LEN / 2, t1y = spot.nx * PORTAL_LEN / 2;
