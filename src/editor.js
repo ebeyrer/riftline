@@ -8,11 +8,11 @@ import { Renderer, formatTime } from './render.js';
 import { Input } from './input.js';
 import { unlockAudio, toggleMute } from './audio.js';
 import * as C from './level-codec.js';
+import * as S from './level-store.js';
 import { storedLook, saveLook } from './look.js';
 
 const $ = (s) => document.querySelector(s);
 const STORE = 'riftline.editor';
-const MAX_SLOTS = 24;
 const MAX_UNDO = 200;
 const KEY_COLOR = { A: '#ff5470', B: '#46ffa8' };
 
@@ -388,41 +388,26 @@ $('#open-builtin').onclick = () => {
   const def = BUILTINS[+$('#builtin').value];
   if (!def) return;
   const lv = C.levelFromDef(def);
-  commit(C.withMeta(lv, { name: `${lv.name} (copy)`.slice(0, C.LIMITS.name) }));
+  commit(C.withMeta(lv, { name: `${lv.name} (copy)` }));
   status(`Opened a copy of ${def.name}.`);
 };
 
 // ---------- local storage ----------
 function readStore() {
-  const empty = { slots: {}, current: null };
-  let raw;
-  try { raw = localStorage.getItem(STORE); } catch { return empty; }
-  if (!raw || raw.length > 4 * 1024 * 1024) return empty;
-  let obj;
-  try { obj = JSON.parse(raw); } catch { return empty; }
-  if (!obj || typeof obj !== 'object') return empty;
-  const out = { slots: {}, current: null };
-  const slots = obj.slots && typeof obj.slots === 'object' ? obj.slots : {};
-  for (const name of Object.keys(slots).slice(0, MAX_SLOTS)) {
-    try { const lv = C.validateLevel(slots[name]); out.slots[lv.name] = lv; } catch { /* skip a damaged slot */ }
-  }
-  try { if (obj.current) out.current = C.validateLevel(obj.current); } catch { /* ignore */ }
-  return out;
+  try { return S.parseStore(localStorage.getItem(STORE)); } catch { return S.emptyStore(); }
 }
 function writeStore(store) {
-  const obj = { v: 1, slots: {}, current: store.current ? C.levelToObject(store.current) : null };
-  for (const [name, lv] of Object.entries(store.slots)) obj.slots[name] = C.levelToObject(lv);
-  try { localStorage.setItem(STORE, JSON.stringify(obj)); return true; } catch { return false; }
+  try { localStorage.setItem(STORE, S.serializeStore(store)); return true; } catch { return false; }
 }
 let autosaveTimer = 0;
 function autosave() {
   clearTimeout(autosaveTimer);
-  autosaveTimer = setTimeout(() => { const s = readStore(); s.current = ed.level; writeStore(s); }, 300);
+  autosaveTimer = setTimeout(() => writeStore({ ...readStore(), current: ed.level }), 300);
 }
 function renderSlots() {
   const list = $('#slots');
   list.innerHTML = '';
-  const names = Object.keys(readStore().slots).sort((a, b) => a.localeCompare(b));
+  const names = [...readStore().slots.keys()].sort((a, b) => a.localeCompare(b));
   if (!names.length) {
     const li = document.createElement('li');
     li.className = 'empty';
@@ -440,7 +425,7 @@ function renderSlots() {
     load.textContent = 'Load';
     load.setAttribute('aria-label', `Load ${name}`);
     load.onclick = () => {
-      const lv = readStore().slots[name];
+      const lv = readStore().slots.get(name);
       if (!lv) { status('That save is gone.', 'error'); renderSlots(); return; }
       commit(lv);
       status(`Loaded “${name}”.`);
@@ -458,9 +443,7 @@ function renderSlots() {
         return;
       }
       clearTimeout(armed);
-      const s = readStore();
-      delete s.slots[name];
-      writeStore(s);
+      writeStore(S.deleteSlot(readStore(), name));
       renderSlots();
       status(`Deleted “${name}”.`);
     };
@@ -469,12 +452,10 @@ function renderSlots() {
   }
 }
 $('#save').onclick = () => {
-  const s = readStore();
   const name = ed.level.name;
-  if (!(name in s.slots) && Object.keys(s.slots).length >= MAX_SLOTS) { status(`You can keep ${MAX_SLOTS} saves. Delete one first.`, 'error'); return; }
-  const existed = name in s.slots;
-  s.slots[name] = ed.level;
-  if (!writeStore(s)) { status('Could not save: this browser blocks or has filled local storage.', 'error'); return; }
+  const { store, existed, full } = S.saveSlot(readStore(), ed.level);
+  if (full) { status(`You can keep ${S.MAX_SLOTS} saves. Delete one first.`, 'error'); return; }
+  if (!writeStore(store)) { status('Could not save: this browser blocks or has filled local storage.', 'error'); return; }
   renderSlots();
   status(existed ? `Updated the save “${name}”.` : `Saved as “${name}”.`);
 };

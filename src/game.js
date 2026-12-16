@@ -7,6 +7,7 @@ import { World, moveBody, raycast, findPortalSpot } from './world.js';
 import { Particles } from './fx.js';
 import { sfx } from './audio.js';
 import { Bot } from './bot.js';
+import { cleanPeerMessage } from './peer-msg.js';
 
 const NO_INPUT = { left: false, right: false, jump: false, jumpPressed: false, fire: false, portal0: false, portal1: false, grab: false, reset: false };
 const approach = (v, target, d) => (v < target ? Math.min(v + d, target) : Math.max(v - d, target));
@@ -601,8 +602,14 @@ export class Game {
     });
   }
 
-  onNet(m) {
-    if (m.r !== this.round) return;
+  /** Context the peer-message cleaner checks against: who we are and what this level holds. */
+  peerContext() {
+    return { role: this.isHost ? 'host' : 'guest', round: this.round, mode: this.mode, cubes: this.cubes.length };
+  }
+
+  onNet(raw) {
+    const m = cleanPeerMessage(raw, this.peerContext());
+    if (!m) return;
     const ri = 1 - this.localIdx;
     const rp = this.players[ri];
     switch (m.t) {
@@ -619,8 +626,7 @@ export class Game {
         if (snap) { b.x = m.x; b.y = m.y; }
         rp.net = { ...m, recv: this.time };
         rp.aimX = m.ax; rp.aimY = m.ay; rp.facing = m.f; rp.hp = m.hp; rp.invuln = m.inv;
-        // Only 0 or 1: the watercolor renderer paints st.portals[lastSlot] and throws on anything else.
-        rp.lastSlot = m.ls === 1 ? 1 : 0;
+        rp.lastSlot = m.ls; // 0 or 1: the watercolor renderer paints st.portals[lastSlot]
         rp.alive = !!m.al; // the death effect itself comes with the 'died' message
         rp.holding = m.h;
         b.tp = m.tp;
