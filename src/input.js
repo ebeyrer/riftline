@@ -9,7 +9,10 @@ export class Input {
     const typing = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
     window.addEventListener('keydown', (e) => {
       if (typing(e)) return;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+      // Keep Space and the arrows from scrolling the page, but let them work on a focused
+      // button, link or list (Space presses a menu button, arrows scroll a menu list).
+      const control = e.target?.closest?.('button, a, select, .menu-list');
+      if (!control && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
     });

@@ -7,6 +7,7 @@ import { raycast, findPortalSpot } from './world.js';
 
 const KEY_COLOR = { A: '#ff5470', B: '#46ffa8' };
 const RES = 2; // static layers render at 2x for crisp scaling
+const MENU_BACKDROPS = 3; // painted menu backdrops kept for quick switching
 
 export class Renderer {
   constructor(canvas, style = 'watercolor') {
@@ -23,6 +24,7 @@ export class Renderer {
   setStyle(style) {
     this.paint = style === 'watercolor' ? (this.brushes ??= new Watercolor(this.ctx)) : null;
     this.bg = this.backdrop = null;
+    this.menuBackdrops = new Map();
     this.layerFor = null;
   }
 
@@ -54,6 +56,9 @@ export class Renderer {
   // Until then the old layers are drawn scaled.
   rescaleBackdrop() {
     clearTimeout(this.rescaleTimer);
+    // Menu backdrops are drawn scaled while resizing, then repainted once it settles.
+    clearTimeout(this.rescaleMenuTimer);
+    if (this.menuBackdrops?.size) this.rescaleMenuTimer = setTimeout(() => this.menuBackdrops.clear(), 250);
     if (!this.backdrop) return;
     this.rescaleTimer = setTimeout(() => {
       const b = this.backdrop;
@@ -230,8 +235,38 @@ export class Renderer {
     g.fillRect(x + 4, y + TILE - 6, 2, 2); g.fillRect(x + TILE - 6, y + TILE - 6, 2, 2);
   }
 
+  // The menu paints a chamber's backdrop behind the demo match. Painting takes a moment,
+  // so the last few are kept (each is four large canvases) until the window is resized.
+  // Device-pixel transform that fills the canvas with the world, cropping the overflow.
+  cover() {
+    const { width: w, height: h } = this.canvas;
+    const scale = Math.max(w / WORLD_W, h / WORLD_H);
+    return { scale, x: Math.round((w - WORLD_W * scale) / 2), y: Math.round((h - WORLD_H * scale) / 2) };
+  }
+
+  menuBackdrop({ id, seed }) {
+    const recipe = this.paint && recipeFor(id);
+    if (!recipe) return null;
+    const key = `${id}/${seed}`;
+    let b = this.menuBackdrops.get(key);
+    if (!b) {
+      b = new Backdrop(recipe, seed, this.paint.wash, Math.min(RES, this.cover().scale));
+      const prev = this.lastMenuBackdrop;
+      if (prev) b.offset = prev.offset;
+    }
+    if (b !== this.lastMenuBackdrop) {
+      this.menuBackdrops.delete(key); // most recent last
+      this.menuBackdrops.set(key, b);
+      while (this.menuBackdrops.size > MENU_BACKDROPS) this.menuBackdrops.delete(this.menuBackdrops.keys().next().value);
+      this.lastMenuBackdrop = b;
+    }
+    return b;
+  }
+
   // ---------- per frame ----------
-  draw(game, { showAim = true, hud = true } = {}) {
+  // `backdrop` ({ id, seed }) swaps in a painted backdrop (the menu); `focus` is the world
+  // point the parallax leans toward instead of the local player.
+  draw(game, { showAim = true, hud = true, backdrop = null, focus = null } = {}) {
     const ctx = this.ctx, v = this.view;
     if (this.layerFor !== game) this.makeLayer(game);
     this.paint?.begin();
@@ -239,6 +274,13 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#03050b';
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    // The menu's painting covers the whole screen (no letterbox); the match sits on top of it.
+    const menuScene = backdrop && this.menuBackdrop(backdrop);
+    if (menuScene) {
+      const { scale, x, y } = this.cover();
+      ctx.setTransform(scale, 0, 0, scale, x, y);
+      menuScene.draw(ctx, focus, time, this.paint.motion.matches, scale, x, y);
+    }
     const sx = (Math.random() - 0.5) * game.shake, sy = (Math.random() - 0.5) * game.shake;
     const pixelScale = v.dpr * v.scale;
     const originX = v.dpr * v.ox + sx * pixelScale, originY = v.dpr * v.oy + sy * pixelScale;
@@ -246,7 +288,8 @@ export class Renderer {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, WORLD_W, WORLD_H); ctx.clip();
 
-    if (this.backdrop) this.backdrop.draw(ctx, game.players[game.localIdx]?.body, time, this.paint.motion.matches,
+    if (menuScene) { /* already painted, full screen */ }
+    else if (this.backdrop) this.backdrop.draw(ctx, focus || game.players[game.localIdx]?.body, time, this.paint.motion.matches,
       pixelScale, originX, originY);
     else ctx.drawImage(this.bg, 0, 0, WORLD_W, WORLD_H);
     this.drawMotes(ctx, time);

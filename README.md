@@ -21,7 +21,7 @@ No account or install is necessary.
 
 ## Look
 
-Choose **Watercolor** (default) or **Clean** in the main menu with the Look selector. Tab to it and use the arrow keys to switch. Your browser remembers your choice locally. Reduced motion freezes the hand-drawn outlines. If frames stay slower than 20 ms for about two seconds, the game switches to Clean until you reload or select Watercolor again.
+Choose **Watercolor** (default) or **Clean** in the main menu under **Settings** with the Look selector. Tab to it and use the arrow keys to switch. Your browser remembers your choice locally. Reduced motion freezes the hand-drawn outlines. If frames stay slower than 20 ms for about two seconds, the game switches to Clean until you reload or select Watercolor again.
 
 ## Level editor
 
