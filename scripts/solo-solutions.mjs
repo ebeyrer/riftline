@@ -185,4 +185,173 @@ export const SOLUTIONS = {
     yield* h.runTo(2.5 * T, 1500);
     yield* h.finish();
   },
+
+  // 06 UPDRAFT: rift B on the floor strip by the ledge, rift A on the roof over the pad. Walk
+  // onto the pad: it throws you into A, out of B and up past the ledge. Hold right to land.
+  *updraft(g, { roof = true } = {}) {
+    const h = helpers(g);
+    yield* h.settle();
+    yield* h.runTo(23 * T);
+    yield* h.rift(1, 26 * T, 18 * T + 8, { x: 26 * T, y: 18 * T, ny: -1 });
+    yield* h.runTo(11 * T);
+    if (roof) yield* h.rift(0, 6 * T, 14 * T + 16, { x: 6 * T, y: 15 * T, ny: 1 });
+    yield* h.until(h.throughRift(), { left: true }, 300, 'riding the pad into rift A');
+    yield* h.until(() => h.b.onGround && h.b.vy >= 0 && h.b.y < 10 * T, { right: true }, 300, 'landing on the ledge');
+    yield* h.runTo(35 * T);
+    yield* h.finish();
+  },
+
+  // 07 KEYHOLE: stand on plate a, shoot rift A through the open door onto the back wall,
+  // step off (the door shuts), open rift B on the left wall and walk into it.
+  *keyhole(g, { onPlate = true } = {}) {
+    const h = helpers(g);
+    yield* h.settle();
+    if (onPlate) {
+      yield* h.runTo(6.5 * T);
+      yield* h.until(() => g.world.doorOpen.A, {}, 60, 'door A to open');
+    }
+    yield* h.rift(0, 39 * T + 4, 17 * T, { x: 39 * T, y: 17 * T, nx: -1 });
+    yield* h.runTo(3 * T);
+    yield* h.wait(30);
+    if (g.world.doorOpen.A) throw new Error('door A should have shut once the plate was empty');
+    yield* h.rift(1, 4, h.b.y - 6, { x: T, nx: 1 });
+    yield* h.until(h.throughRift(), { left: true }, 300, 'walking into rift B');
+    yield* h.until(() => h.b.onGround, {}, 120, 'landing in the exit room');
+    yield* h.runTo(34.5 * T);
+    yield* h.finish();
+  },
+
+  // 08 AIRMAIL: rift B on the left wall, rift A on the roof over the pad. Drop the cube into
+  // the pad pit: it rides A to B, flies out along the trench and slides down the slot onto plate a.
+  *airmail(g, { roof = true } = {}) {
+    const h = helpers(g);
+    yield* h.settle();
+    yield* h.runTo(10 * T);
+    yield* h.rift(1, 4, 16 * T, { x: T, y: 16 * T, nx: 1 });
+    yield* h.runTo(15.5 * T - 30);
+    yield { aimX: 20 * T, aimY: h.b.y, grab: true };
+    if (h.p.holding < 0) throw new Error('did not pick up the cube');
+    yield* h.runTo(19 * T + 8);
+    if (roof) yield* h.rift(0, 21 * T, 12 * T + 16, { x: 21 * T, y: 13 * T, ny: 1 });
+    yield* h.wait(3, { aimX: 30 * T, aimY: h.b.y }); // face the pit, cube in front
+    yield { grab: true };
+    yield* h.until(() => g.world.doorOpen.A, {}, 240, 'the cube to reach plate a');
+    yield* h.runTo(19 * T);
+    yield { reset: true }; // close the rifts so the pad only bumps
+    yield* h.until(() => h.b.x > 25.5 * T, () => ({ right: true, jump: h.b.onGround, jumpPressed: h.b.onGround }), 300, "hopping the pit into the exit room");
+    yield* h.runTo(26 * T);
+    yield* h.finish();
+  },
+
+  // 09 HANDOFF: on plate a, rift A through door A onto the storeroom wall. Step off, rift B on
+  // the post. Walk into B, pick up the cube, walk back out through A, hop the post, set the
+  // cube on plate b and walk through door B.
+  *handoff(g, { keyhole = true } = {}) {
+    const h = helpers(g);
+    yield* h.settle();
+    yield* h.runTo(keyhole ? 16.5 * T : 14 * T); // control run: shoot from beside the plate
+    if (keyhole) yield* h.until(() => g.world.doorOpen.A, {}, 60, 'door A to open');
+    yield* h.rift(0, 4, 17 * T, { x: T, y: 17 * T, nx: 1 });
+    yield* h.runTo(14 * T);
+    yield* h.rift(1, 19 * T + 4, 17 * T, { x: 19 * T, y: 17 * T, nx: -1 });
+    yield* h.until(h.throughRift(), { right: true }, 300, 'walking into rift B on the post');
+    yield* h.until(() => h.b.onGround, {}, 120, 'landing in the storeroom');
+    yield* h.runTo(3.5 * T + 30);
+    yield { aimX: 0, aimY: h.b.y, grab: true };
+    if (h.p.holding < 0) throw new Error('did not pick up the cube');
+    yield* h.until(h.throughRift(), { left: true, aimX: 0, aimY: h.b.y }, 300, 'carrying the cube into rift A');
+    yield* h.settle();
+    yield* h.until(() => h.b.x > 21 * T, () => ({ right: true, jump: true, jumpPressed: h.b.onGround, aimX: 40 * T, aimY: h.b.y }), 300, 'hopping over the post');
+    yield* h.runTo(25.5 * T - 56);
+    yield* h.wait(3, { aimX: 40 * T, aimY: h.b.y });
+    yield { grab: true };
+    yield* h.wait(40);
+    if (!g.world.doorOpen.B) throw new Error('the cube is not holding plate b down');
+    yield* h.runTo(35 * T);
+    yield* h.finish();
+  },
+
+  // 10 FREEFALL: rift B on the shaft floor, rift A on the shaft roof: you drop in and fall
+  // forever. After the second fall, move rift A to the pit floor: the next time through you
+  // come out of it going up at full speed, past the ledge. Hold right to land on it.
+  *freefall(g, { falls = 2 } = {}) {
+    const h = helpers(g);
+    yield* h.settle();
+    yield* h.rift(1, 3 * T, 18 * T + 8, { x: 3 * T, y: 18 * T, ny: -1 });
+    const tp0 = h.b.tp;
+    yield* h.rift(0, 3 * T, 8 * T + 16, { x: 3 * T, y: 9 * T, ny: 1 });
+    yield* h.until(() => h.b.tp > tp0, {}, 60, 'dropping into rift B under your feet');
+    yield* h.until(() => h.b.tp >= tp0 + falls, {}, 300, 'falling through the shaft');
+    yield* h.rift(0, 9 * T, 20 * T + 8, { x: 9 * T, y: 20 * T, ny: -1 });
+    const n = h.b.tp;
+    yield* h.until(() => h.b.tp > n, {}, 120, 'shooting up out of rift A');
+    yield* h.until(() => h.b.onGround && h.b.vy >= 0, { right: true }, 240, 'landing');
+    if (h.b.y > 5 * T) throw new Error(`fell short of the ledge (at ${h.b.x.toFixed(0)},${h.b.y.toFixed(0)})`);
+    yield* h.runTo(34.5 * T);
+    yield* h.finish();
+  },
+
+  // 11 CATAPULT: from the trench, rift B under the cube and rift A on the roof above it. The
+  // cube falls forever. Once it has gone in twice, move rift A to the low wall:
+  // the cube shoots along the trench and down the slot onto plate a.
+  *catapult(g, { falls = 2 } = {}) {
+    const h = helpers(g);
+    const cube = g.cubes[0].body;
+    yield* h.settle();
+    yield* h.until(() => h.b.x < 7 * T, () => ({ left: true }), 300, 'walking down into the trench');
+    yield* h.runTo(6 * T);
+    yield* h.rift(1, 3 * T, 18 * T + 8, { x: 3 * T, y: 18 * T, ny: -1 });
+    yield* h.rift(0, 3 * T, 4 * T - 8, { x: 3 * T, y: 4 * T, ny: 1 });
+    yield* h.until(() => (cube.tp || 0) >= falls, {}, 300, 'the cube to fall through the roof rift');
+    yield* h.rift(0, 2 * T - 4, 17 * T, { x: 2 * T, y: 17 * T, nx: 1 });
+    yield* h.until(() => g.world.doorOpen.A, {}, 240, 'the cube to reach plate a');
+    yield* h.until(() => h.b.x > 24 * T, () => ({ right: true, jump: true, jumpPressed: h.b.onGround }), 300, 'climbing out of the trench');
+    yield* h.runTo(37 * T);
+    yield* h.finish();
+  },
+
+  // 12 OVERDRIVE: pick up the cube in the pit, climb back into the shaft and loop holding it
+  // (rift B on the shaft floor, rift A on the roof). After two falls move A to the pit floor and
+  // ride up onto the shelf. Set the cube on plate a (door A), jump the hole, rift A on the hole's
+  // pale wall, hop the post, rift B on its pale face and fire a level bolt into it: it comes out
+  // in the plasma channel and hits the switch (door S).
+  *overdrive(g, { falls = 2, cube = true } = {}) {
+    const h = helpers(g);
+    yield* h.settle();
+    if (cube) {
+      yield* h.until(() => h.b.x > 5 * T + 20, { right: true }, 200, 'walking down into the pit');
+      yield* h.settle();
+      yield* h.runTo(5.5 * T + 32);
+      yield { aimX: 0, aimY: h.b.y, grab: true };
+      if (h.p.holding < 0) throw new Error('did not pick up the cube');
+    }
+    yield* h.until(() => h.b.x < 3 * T, () => ({ left: true, jump: true, jumpPressed: h.b.onGround }), 300, 'climbing back into the shaft');
+    yield* h.settle();
+    yield* h.rift(1, 3 * T, 18 * T + 8, { x: 3 * T, y: 18 * T, ny: -1 });
+    const tp0 = h.b.tp;
+    yield* h.rift(0, 3 * T, 8 * T + 16, { x: 3 * T, y: 9 * T, ny: 1 });
+    yield* h.until(() => h.b.tp >= tp0 + falls, {}, 300, 'falling through the shaft');
+    yield* h.rift(0, 9 * T, 20 * T + 8, { x: 9 * T, y: 20 * T, ny: -1 });
+    const n = h.b.tp;
+    yield* h.until(() => h.b.tp > n, {}, 120, 'shooting up out of rift A');
+    yield* h.until(() => h.b.onGround && h.b.vy >= 0, { right: true, aimX: 40 * T, aimY: 0 }, 240, 'landing');
+    if (h.b.y > 7 * T) throw new Error(`fell short of the shelf (at ${h.b.x.toFixed(0)},${h.b.y.toFixed(0)})`);
+    yield* h.runTo(12.5 * T - 56);
+    yield* h.wait(3, { aimX: 40 * T, aimY: h.b.y });
+    yield { grab: true };
+    yield* h.wait(40);
+    if (!g.world.doorOpen.A) throw new Error('the cube is not holding plate a down');
+    yield* h.runTo(21 * T);
+    yield* h.until(() => h.b.x > 24.5 * T && h.b.onGround, () => ({ right: h.b.x < 25 * T, jump: true, jumpPressed: h.b.onGround && h.b.x < 22 * T }), 200, 'jumping the hole');
+    yield* h.settle();
+    yield* h.runTo(24 * T + 12); // at the lip of the hole, to see its pale wall
+    yield* h.rift(0, 22 * T - 2, 10 * T, { x: 22 * T, y: 10 * T, nx: 1 });
+    yield* h.until(() => h.b.x > 30 * T && h.b.onGround, () => ({ right: true, jump: true, jumpPressed: h.b.onGround }), 200, 'hopping the post');
+    yield* h.runTo(31 * T);
+    yield* h.rift(1, 29 * T - 4, h.b.y - 6, { x: 29 * T, y: 6 * T, nx: 1 });
+    yield { aimX: 0, aimY: h.b.y - 6, grab: true };
+    yield* h.until(() => g.latched.S, {}, 120, 'the bolt to reach the switch');
+    yield* h.runTo(37.5 * T);
+    yield* h.finish();
+  },
 };

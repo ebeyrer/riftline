@@ -87,6 +87,9 @@ function exploreWithoutRifts(def) {
   while (todo.length && !reached) {
     const from = todo.shift();
     for (const m of moves) {
+      // Every move starts from rest at a standing spot, with the doors as that spot leaves them
+      // (shut, unless the spot is on a plate), not as the previous move left them.
+      for (const k of Object.keys(w.doorOpen)) { w.doorOpen[k] = false; game.releaseTime[k] = 0; }
       Object.assign(b, { x: from.x, y: from.y, vx: 0, vy: 0, onGround: true });
       Object.assign(p, { alive: true, coyote: 0.1, jumpBuf: 0, jumping: false });
       let alive = true;
@@ -173,7 +176,8 @@ function riftPastDoor(lv, plate, sealed) {
 }
 
 // ---------- 1 + 2: level data and bypasses ----------
-ok(SOLO_LEVELS.length >= 4 && SOLO_LEVELS.length <= 5, `${SOLO_LEVELS.length} solo chambers`);
+ok(SOLO_LEVELS.length === 12, `${SOLO_LEVELS.length} solo chambers`);
+ok(SOLO_LEVELS.every((d, i) => d.name.startsWith(String(i + 1).padStart(2, '0') + ' · ')), 'chambers are numbered 01-12 in order');
 ok(new Set(SOLO_LEVELS.map((d) => d.id)).size === SOLO_LEVELS.length, 'chamber ids are unique');
 for (const def of SOLO_LEVELS) {
   let lv;
@@ -194,7 +198,9 @@ for (const def of SOLO_LEVELS) {
   const openers = [...lv.buttons, ...lv.switches];
   ok(openers.every((o) => lv.doors.some((d) => d.key === o.key)), `${id}: every plate and switch has a door`);
   ok(lv.doors.every((d) => openers.some((o) => o.key === d.key)), `${id}: every door has a plate or a switch`);
-  ok(lv.buttons.length === 0 || lv.cubes.length > 0, `${id}: a chamber with plates has a cube`);
+  // A keyhole plate is meant to be stood on: its door only has to stay open while you shoot a rift through it.
+  const keyhole = def.keyhole || [];
+  ok(lv.buttons.every((b) => keyhole.includes(b.key)) || lv.cubes.length > 0, `${id}: a chamber with cube plates has a cube`);
   for (const c of lv.cubes) {
     const tx = Math.floor(c.x / TILE), ty = Math.floor(c.y / TILE);
     // A cube that falls into plasma or out of the world reappears here (Game.respawnCube).
@@ -203,11 +209,17 @@ for (const def of SOLO_LEVELS) {
   }
 
   const keys = [...new Set(lv.doors.map((d) => d.key))];
-  for (const k of keys) ok(!goalIn(lv, flood(lv, [k])), `${id}: with door ${k} shut the exit is sealed off (no rift, shot or jump gets around it)`);
+  for (const k of keys) {
+    // A door either seals the exit or locks away the cube the exit needs.
+    const seen = flood(lv, [k]);
+    const cubeLocked = lv.cubes.length > 0 && lv.cubes.every((c) => !seen[Math.floor(c.y / TILE) * COLS + Math.floor(c.x / TILE)]);
+    ok(!goalIn(lv, seen) || cubeLocked, `${id}: with door ${k} shut the ${goalIn(lv, seen) ? 'cube' : 'exit'} is sealed off (no rift, shot or jump gets around it)`);
+  }
   for (const plate of lv.buttons) {
     const sealed = flood(lv, [plate.key]);
     const spot = riftPastDoor(lv, plate, sealed);
-    ok(!spot, `${id}: standing on plate ${plate.key.toLowerCase()} gives no rift shot past door ${plate.key}${spot ? ` (found ${spot.x},${spot.y})` : ''}`);
+    if (keyhole.includes(plate.key)) ok(!!spot, `${id}: keyhole: standing on plate ${plate.key.toLowerCase()} gives a rift shot past door ${plate.key} (the intended trick)`);
+    else ok(!spot, `${id}: standing on plate ${plate.key.toLowerCase()} gives no rift shot past door ${plate.key}${spot ? ` (found ${spot.x},${spot.y})` : ''}`);
     const door = lv.doors.filter((d) => d.key === plate.key).map((d) => Math.hypot(d.tx - plate.tx, d.ty - plate.ty));
     ok(Math.min(...door) >= 6, `${id}: plate ${plate.key.toLowerCase()} is ${Math.min(...door).toFixed(0)} tiles from its door (too far to dash through)`);
   }
@@ -227,6 +239,8 @@ for (const def of SOLO_LEVELS) {
   const low = byId('link').map.map((row, y) => (y >= 9 && y <= 15 ? row.slice(0, 30) + '.'.repeat(9) + row.slice(39) : y >= 6 && y <= 8 ? row.replaceAll('G', '.') : row));
   for (const y of [15, 16, 17]) low[y] = low[y].slice(0, 34) + 'GGG' + low[y].slice(37);
   ok(!!exploreWithoutRifts({ ...byId('link'), map: low }).reached, 'control: with the ledge lowered to a jumpable step, the no-rift explorer does reach the exit');
+  const near = byId('handoff').map.map((row, y) => (y === 17 ? row.slice(0, 25) + '.' + row.slice(26, 31) + 'b' + row.slice(32) : row));
+  ok(!!exploreWithoutRifts({ ...byId('handoff'), map: near }).reached, 'control: with plate b next to door B, the no-rift explorer does dash through');
 }
 
 // ---------- 3: replays ----------
@@ -280,6 +294,66 @@ function flingSweep(def, floorRift, faceRift, speed, targetY) {
   ok(!noCube.complete, `courier: without the cube door A stays shut (${noCube.error || 'completed'})`);
   const noBolt = replay(byId('blindshot'), SOLUTIONS.blindshot, { fire: false });
   ok(!noBolt.complete, `blindshot: without the bolt door S stays shut (${noBolt.error || 'completed'})`);
+}
+
+// Chambers 06-12: the same solutions with their key step left out must fail.
+{
+  const byId = (id) => SOLO_LEVELS.find((d) => d.id === id);
+  const fails = (id, opts, what) => {
+    const r = replay(byId(id), SOLUTIONS[id], opts);
+    ok(!r.complete, `${id}: ${what} (${r.error || 'completed'})`);
+    return r;
+  };
+  fails('updraft', { roof: false }, 'without the roof rift the pad only bumps your head');
+  fails('keyhole', { onPlate: false }, 'off the plate, door A is shut and no rift gets past it');
+  fails('airmail', { roof: false }, 'without the roof rift the cube never reaches plate a');
+  fails('handoff', { keyhole: false }, 'without standing on plate a there is no rift into the storeroom');
+  fails('freefall', { falls: 1 }, 'one fall down the shaft is too slow to reach the ledge');
+  fails('overdrive', { falls: 1 }, 'one fall down the shaft is too slow to reach the shelf');
+  fails('overdrive', { cube: false }, 'without the cube carried up, door A stays shut');
+  const weak = fails('catapult', { falls: 1 }, 'a cube launched after one fall stops short of plate a');
+  const c = weak.game.cubes[0].body;
+  ok(c.x + CUBE_S / 2 < 23 * TILE && c.y > 16 * TILE, `catapult: that weak cube stops in the open trench, where you can pick it up again (x ${c.x.toFixed(0)})`);
+}
+// AIRMAIL: wherever the cube sits in the pad pit, the pad and the two rifts deliver it onto
+// plate a. Thrown by hand at a run it barely gets into the slot.
+{
+  const def = SOLO_LEVELS.find((d) => d.id === 'airmail');
+  const roof = { x: 21 * TILE, y: 13 * TILE, nx: 0, ny: 1 }, wall = { x: TILE, y: 16 * TILE, nx: 1, ny: 0 };
+  let good = 0, runs = 0;
+  for (let off = -19; off <= 19; off += 4) {
+    const game = new SoloGame({ def, demo: true, names: ['TEST'], input: { snapshot: () => ({ ...NO_INPUT }) } });
+    game.portals[0] = [roof, wall].map((r, slot) => ({ ...r, owner: 0, slot, color: '#fff', born: 0, link: null }));
+    game.relink();
+    game.players[0].body.x = 5 * TILE;
+    Object.assign(game.cubes[0].body, { x: 21 * TILE + off, y: 17 * TILE, vx: 0, vy: 0 });
+    for (let i = 0; i < 300; i++) game.update(STEP);
+    runs++;
+    if (game.world.doorOpen.A) good++;
+  }
+  ok(good === runs, `airmail: from every spot in the pad pit the cube lands on plate a (${good}/${runs})`);
+  const cur = { ...NO_INPUT, aimX: 0, aimY: 0 };
+  const game = new SoloGame({ def, demo: true, names: ['TEST'], input: { snapshot: () => ({ ...cur }) } });
+  const b = game.players[0].body;
+  Object.assign(b, { x: 8 * TILE, y: 18 * TILE - PLAYER_H / 2 - 1 });
+  game.players[0].holding = 0;
+  for (let i = 0; i < 40; i++) { Object.assign(cur, NO_INPUT, { right: true, aimX: 40 * TILE, aimY: b.y }); game.update(STEP); }
+  Object.assign(cur, NO_INPUT, { grab: true, aimX: 40 * TILE, aimY: b.y });
+  game.update(STEP);
+  for (let i = 0; i < 180; i++) { Object.assign(cur, NO_INPUT); game.update(STEP); }
+  ok(game.players[0].holding < 0 && !game.world.doorOpen.A, `airmail: a cube thrown at a run stops short of plate a (at x ${game.cubes[0].body.x.toFixed(0)})`);
+}
+// FREEFALL and OVERDRIVE: moving rift A to the pit floor while you fall is not a timing trick.
+// Aiming at the panel from anywhere in the shaft opens the rift almost every time.
+for (const id of ['freefall', 'overdrive']) {
+  const w = new World(parseLevel(SOLO_LEVELS.find((d) => d.id === id)));
+  let hits = 0, n = 0;
+  for (let x = 75; x <= 117; x += 4) for (let y = 300; y <= 557; y += 4) for (const ax of [-12, 0, 12]) for (const ay of [0, 10, 24]) {
+    n++;
+    const gx = x + 5, gy = y - 6;
+    if (findPortalSpot(w, raycast(w, gx, gy, 9 * TILE + ax - gx, 20 * TILE + ay - gy), [])) hits++;
+  }
+  ok(hits / n > 0.9, `${id}: aiming at the pit floor from anywhere in the shaft opens the rift ${(100 * hits / n).toFixed(0)}% of the time`);
 }
 
 // ---------- progress ----------
