@@ -9,6 +9,7 @@ import { Net, makeCode, cleanCode } from './net.js';
 import { unlockAudio, toggleMute, isMuted, sfx } from './audio.js';
 import { storedLook, saveLook, stepLook, IDLE_TRACKER } from './look.js';
 import { initSolo } from './solo.js';
+import { cleanPeerMessage, GAME_TYPES } from './peer-msg.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
@@ -228,12 +229,15 @@ function hostStart(index) {
 
 // ---------- networking ----------
 function wireNet(net) {
-  net.onMessage = (m) => {
+  net.onMessage = (raw) => {
     const s = state.session;
-    if (!s || !m || typeof m.t !== 'string') return;
+    if (!s) return;
+    // In-game messages are cleaned by the game against its own level and round.
+    if (GAME_TYPES.has(raw?.t)) { state.game?.onNet(raw); return; }
+    const m = cleanPeerMessage(raw, { role: s.role, round: s.round, levels: { coop: COOP_LEVELS, battle: BATTLE_LEVELS } });
+    if (!m) return;
     switch (m.t) {
       case 'hello':
-        if (s.role !== 'host') return;
         if (m.v !== PROTOCOL) { net.send({ t: 'error', msg: 'Version mismatch. Both players should reload the page.' }); return; }
         s.partner = String(m.name || 'Guest').slice(0, 12);
         net.send({ t: 'welcome', name: myName(), v: PROTOCOL });
@@ -245,9 +249,7 @@ function wireNet(net) {
         $('#lobby-text').textContent = `Connected to ${s.partner}. Waiting for the match to start…`;
         break;
       case 'start':
-        if (s.role !== 'guest') return;
         if (m.mode === 'coop' && m.index === 0) s.total = { time: 0, deaths: 0 };
-        if (!levelsFor(m.mode)[m.index]) return;
         s.round = m.round;
         startNet(m.mode, m.index);
         break;
@@ -255,7 +257,8 @@ function wireNet(net) {
         if (state.game) state.game.ping = performance.now() - m.ts;
         break;
       case 'rematch':
-        if (s.role === 'host') { s.rematchAsked = true; toast(`${s.partner} wants a rematch.`, 'info', 3000); }
+        s.rematchAsked = true;
+        toast(`${s.partner} wants a rematch.`, 'info', 3000);
         break;
       case 'full':
         toMenu('That room already has two players.');
@@ -267,7 +270,7 @@ function wireNet(net) {
         toMenu(`${s.partner || 'Your partner'} left the game.`);
         break;
       default:
-        state.game?.onNet(m);
+        break;
     }
   };
   net.onClose = (reason) => { if (state.net === net) toMenu(reason); };

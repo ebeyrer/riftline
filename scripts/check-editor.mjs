@@ -3,8 +3,9 @@
 import { BATTLE_LEVELS, COOP_LEVELS, parseLevel } from '../src/levels.js';
 import {
   LIMITS, LevelError, validateLevel, levelToJSON, levelFromJSON, levelFromDef, encodeShare, decodeShare,
-  blankLevel, paintCells, resizeLevel, toDef, playIssues, levelSize,
+  blankLevel, paintCells, resizeLevel, toDef, playIssues, levelSize, levelToObject,
 } from '../src/level-codec.js';
+import { parseStore, serializeStore, saveSlot, MAX_SLOTS } from '../src/level-store.js';
 
 let fails = 0;
 const ok = (c, msg) => { if (!c) { fails++; console.error('FAIL', msg); } else console.log('ok  ', msg); };
@@ -92,6 +93,37 @@ rejects(() => decodeShare('r1.c.40.22.e880.' + Buffer.from([0xff, 0xfe]).toStrin
   let r;
   try { r = decodeShare(encodeShare(busy)); } catch (e) { r = e; }
   ok(r instanceof LevelError || same(r, busy), 'a worst-case level either round-trips or is refused with a clear message');
+}
+
+// Saved slots: any name is just a name, and the cap counts every slot.
+{
+  const named = (name) => validateLevel({ ...levelToObject(blankLevel()), name });
+  let store = parseStore(null);
+  for (const name of ['__proto__', 'toString', 'constructor', 'hasOwnProperty']) {
+    const r = saveSlot(store, named(name));
+    ok(!r.full && !r.existed, `a level named ${name} is saved as new`);
+    store = r.store;
+  }
+  const back = parseStore(serializeStore(store));
+  ok(same([...back.slots.keys()].sort(), ['__proto__', 'constructor', 'hasOwnProperty', 'toString']), 'names like __proto__ survive storage');
+  ok(back.slots.get('__proto__').name === '__proto__' && back.slots.size === 4, '__proto__ slot is data, not a prototype');
+  ok(saveSlot(back, named('toString')).existed, 'saving toString again updates it');
+  let full = parseStore(null);
+  for (let i = 0; i < MAX_SLOTS; i++) full = saveSlot(full, named(`L${i}`)).store;
+  for (const name of ['toString', '__proto__', 'valueOf', 'new']) ok(saveSlot(full, named(name)).full === true, `the ${MAX_SLOTS}-slot cap refuses ${name}`);
+  ok(saveSlot(full, named('L3')).existed, 'a full store still updates an existing save');
+  const huge = { v: 1, slots: Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`S${i}`, levelToObject(named(`S${i}`))])) };
+  ok(parseStore(JSON.stringify(huge)).slots.size === MAX_SLOTS, 'loading keeps at most the cap');
+  ok(parseStore('{"slots":[1,2]}').slots.size === 0 && parseStore('nope').slots.size === 0, 'damaged storage loads empty');
+}
+// Long names are cut by code points and trimmed.
+{
+  const emoji = validateLevel({ ...levelToObject(blankLevel()), name: 'a'.repeat(LIMITS.name - 1) + '🌀🌀' });
+  ok(emoji.name === 'a'.repeat(LIMITS.name - 1) + '🌀' && !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(emoji.name), 'a long name never splits an emoji');
+  const spaced = validateLevel({ ...levelToObject(blankLevel()), name: 'b'.repeat(LIMITS.name - 1) + ' tail' });
+  ok(spaced.name === 'b'.repeat(LIMITS.name - 1), 'a cut name has no trailing space');
+  const hint = validateLevel({ ...levelToObject(blankLevel()), hint: 'h'.repeat(LIMITS.hint - 1) + '🌀🌀' });
+  ok([...hint.hint].length === LIMITS.hint && hint.hint.endsWith('🌀'), 'a long hint never splits an emoji');
 }
 
 if (fails) { console.error(`\n${fails} editor check(s) failed`); process.exit(1); }

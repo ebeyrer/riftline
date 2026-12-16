@@ -26,6 +26,9 @@ const fail = (msg) => { throw new LevelError(msg); };
 // Strip control characters so names and hints are always one plain line of text.
 const cleanText = (s) => s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ').trim();
 
+// Cut by code points, not UTF-16 units, so an emoji is never split; then drop a trailing space.
+const cutText = (s, n) => Array.from(s).slice(0, n).join('').trim();
+
 const count = (rows, ch) => rows.reduce((n, row) => n + row.split(ch).length - 1, 0);
 
 /** Validates any untrusted object and returns a frozen level { name, mode, hint, rows }. Throws LevelError. */
@@ -50,8 +53,8 @@ export function validateLevel(obj) {
   if (count(rows, 'o') > LIMITS.cubes) fail(`At most ${LIMITS.cubes} cubes.`);
   if (count(rows, 'a') + count(rows, 'b') > LIMITS.plates) fail(`At most ${LIMITS.plates} plates.`);
   if (count(rows, 'A') + count(rows, 'B') > LIMITS.doors) fail(`At most ${LIMITS.doors} door tiles.`);
-  const cleanName = cleanText(name).slice(0, LIMITS.name) || 'Untitled';
-  return Object.freeze({ name: cleanName, mode, hint: cleanText(hint).slice(0, LIMITS.hint), rows: Object.freeze(rows) });
+  const cleanName = cutText(cleanText(name), LIMITS.name) || 'Untitled';
+  return Object.freeze({ name: cleanName, mode, hint: cutText(cleanText(hint), LIMITS.hint), rows: Object.freeze(rows) });
 }
 
 export const levelSize = (level) => ({ w: level.rows[0].length, h: level.rows.length });

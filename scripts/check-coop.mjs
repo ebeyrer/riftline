@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { COOP_LEVELS, parseLevel } from '../src/levels.js';
+import { COOP_LEVELS, BATTLE_LEVELS, parseLevel } from '../src/levels.js';
 import { World, moveBody, raycast, findPortalSpot } from '../src/world.js';
 import { PHYS, COOP, PLAYER_W, PLAYER_H, STEP, TILE, T } from '../src/constants.js';
 
@@ -112,4 +112,111 @@ for (const ls of [2, -1, 'constructor', '__proto__', null, 1, 0]) {
   assert(remote.lastSlot === 0 || remote.lastSlot === 1, `lastSlot ${String(ls)}`);
   assert.equal(typeof mix(pigment(PLAYER_STYLE[1].portals[remote.lastSlot]), '#152442', 0.4), 'string');
 }
-console.log('Co-op placement, transit, duel isolation, plate delay and chamber routes, peer lastSlot clamp passed');
+
+// Hostile peer messages: every field is untrusted, and only the host may end a chamber.
+const { cleanPeerMessage } = await import('../src/peer-msg.js');
+const { WORLD_W, WORLD_H } = await import('../src/constants.js');
+const online = (localIdx, def = COOP_LEVELS[2]) => new Game({ def, net: { send() {} }, localIdx, round: 1 });
+const goodP = { t: 'p', r: 1, x: 100, y: 100, vx: 0, vy: 0, ax: 0, ay: 0, f: 1, hp: 3, al: 1, inv: 0, h: -1, tp: 0, g: 1, ls: 0 };
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+const remoteSane = (g) => {
+  const r = g.players[1 - g.localIdx];
+  const b = r.body;
+  return finite(b.x) && finite(b.y) && finite(b.vx) && finite(b.vy) && finite(r.aimX) && finite(r.aimY)
+    && b.x >= -WORLD_W && b.x <= 2 * WORLD_W && b.y >= -WORLD_H && b.y <= 2 * WORLD_H
+    && Number.isInteger(r.hp) && r.hp >= 0 && r.hp <= 3 && (r.facing === 1 || r.facing === -1)
+    && Number.isInteger(r.holding) && r.holding >= -1 && r.holding < g.cubes.length;
+};
+const hostileP = [
+  { x: 'abc' }, { y: NaN }, { x: {} }, { y: null }, { x: Infinity }, { vx: '1e999' }, { ax: [] },
+  { x: 1e12, y: -1e12 }, { hp: 'lots' }, { hp: 99 }, { hp: -4 }, { h: '__proto__' }, { h: 7 }, { h: 0.5 },
+  { f: 'left' }, { f: 1e9 }, { inv: 'x' }, { tp: -1 }, { al: 'yes' },
+];
+for (const bad of hostileP) {
+  const g = online(0);
+  g.onNet({ ...goodP, ...bad });
+  assert(remoteSane(g), `state message ${JSON.stringify(bad)}`);
+  for (let i = 0; i < 3; i++) g.update(STEP);
+  assert(remoteSane(g), `state message ${JSON.stringify(bad)} after a tick`);
+}
+{
+  const g = online(0);
+  g.onNet({ ...goodP, x: 1e12, y: -1e12, tp: 1 });
+  assert(remoteSane(g), 'a huge position is clamped, not dropped');
+  g.onNet({ ...goodP, h: 0, tp: 2 });
+  assert.equal(g.players[1].holding, 0, 'a real cube index is accepted');
+}
+for (const bad of [
+  { s: 'constructor', p: { x: 100, y: 100, nx: 0, ny: -1 } }, { s: 2, p: null }, { s: 0, p: { x: 'a', y: 1, nx: 0, ny: -1 } },
+  { s: 0, p: { x: 100, y: 100, nx: 1, ny: 1 } }, { s: 0, p: 'here' },
+]) {
+  const g = online(0);
+  g.onNet({ t: 'portal', r: 1, ...bad });
+  assert.deepEqual(Object.keys(g.portals[1]), ['0', '1'], `portal ${JSON.stringify(bad)}`);
+  assert(g.portals[1].every((q) => q === null), `portal ${JSON.stringify(bad)} placed nothing`);
+}
+{
+  const g = online(0);
+  g.onNet({ t: 'portal', r: 1, s: 1, p: { x: 1e9, y: 100, nx: 0, ny: -1 } });
+  assert(g.portals[1][1] && g.portals[1][1].x <= WORLD_W, 'a portal off the map is clamped into it');
+}
+for (const bad of [{ id: 'b', x: 1, y: 1, vx: Infinity, vy: 0 }, { id: {}, x: 1, y: 1, vx: 0, vy: 0 }, { id: 'b', x: 'a', y: 1, vx: 0, vy: 0 }]) {
+  const g = online(0);
+  g.onNet({ t: 'bolt', r: 1, ...bad });
+  assert.equal(g.bolts.length, 0, `bolt ${JSON.stringify(bad)}`);
+}
+{
+  const g = online(1);
+  const before = g.cubes.map((c) => c.body.x);
+  for (const c of [[['a', 1, 0, 0]], [[NaN, 1, 0, 0]], 'cubes', Array(50).fill([1, 1, 0, 0])]) g.onNet({ t: 'cubes', r: 1, c });
+  assert.deepEqual(g.cubes.map((c) => c.body.x), before, 'bad cube snapshots are dropped');
+  const host = online(0);
+  const hostBefore = host.cubes.map((c) => c.body.x);
+  host.onNet({ t: 'cubes', r: 1, c: [[5, 5, 0, 0]] });
+  assert.deepEqual(host.cubes.map((c) => c.body.x), hostBefore, 'the host ignores cube snapshots');
+}
+{
+  const g = online(0);
+  g.onNet({ t: 'died', r: 1, by: 'x', cause: { toString: 1 } });
+  g.onNet({ t: 'nope', r: 1 });
+  g.onNet(null);
+  g.onNet('p');
+  g.onNet({ ...goodP, r: 2, x: 'abc' });
+  assert.equal(g.deaths, 0, 'a malformed death is ignored');
+  assert(remoteSane(g), 'unknown, non-object and old-round messages are ignored');
+}
+{
+  // A guest cannot end the level on the host, whatever it claims.
+  let events = 0;
+  const host = new Game({ def: COOP_LEVELS[0], net: { send() {} }, localIdx: 0, round: 1, onEvent: () => events++ });
+  host.onNet({ t: 'complete', r: 1, time: 1, deaths: 0 });
+  assert.equal(host.state, 'play', 'the host ignores complete from the guest');
+  assert.equal(events, 0, 'the host does not advance on a guest complete');
+  const guest = online(1, COOP_LEVELS[0]);
+  for (const deaths of ['many', -3, 1.5, NaN, Infinity, { valueOf: () => 1 }]) guest.onNet({ t: 'complete', r: 1, time: 3, deaths });
+  assert.equal(guest.state, 'play', 'a complete with bad deaths is dropped');
+  guest.onNet({ t: 'complete', r: 1, time: 3, deaths: 2 });
+  assert.equal(guest.state, 'over', 'the guest accepts the host complete');
+  assert.equal(guest.deaths, 2);
+  const duel = online(1, BATTLE_LEVELS[0]);
+  duel.onNet({ t: 'complete', r: 1, time: 3, deaths: 0 });
+  assert.notEqual(duel.state, 'over', 'complete means nothing in a duel');
+}
+{
+  // Session messages (main.js): only a host may start a level, with a real index, in a later round.
+  const levels = { coop: COOP_LEVELS, battle: BATTLE_LEVELS };
+  const guest = { role: 'guest', round: 3, levels };
+  for (const bad of [
+    { mode: 'coop', index: 'constructor', round: 4 }, { mode: 'coop', index: '__proto__', round: 4 }, { mode: 'coop', index: '0', round: 4 },
+    { mode: 'coop', index: -1, round: 4 }, { mode: 'coop', index: 1.5, round: 4 }, { mode: 'coop', index: COOP_LEVELS.length, round: 4 },
+    { mode: 'toString', index: 0, round: 4 }, { mode: 'coop', index: 0, round: 3 }, { mode: 'coop', index: 0, round: 'x' },
+  ]) assert.equal(cleanPeerMessage({ t: 'start', ...bad }, guest), null, `start ${JSON.stringify(bad)}`);
+  assert.deepEqual(cleanPeerMessage({ t: 'start', mode: 'battle', index: 1, round: 4 }, guest), { t: 'start', mode: 'battle', index: 1, round: 4 });
+  assert.equal(cleanPeerMessage({ t: 'start', mode: 'coop', index: 0, round: 9 }, { role: 'host', round: 3, levels }), null, 'a guest cannot start a level');
+  assert.equal(cleanPeerMessage({ t: 'constructor' }, guest), null);
+  assert.equal(cleanPeerMessage({ t: 'hello', name: 'x', v: 1 }, guest), null, 'only a host takes hello');
+  assert.equal(cleanPeerMessage({ t: 'hello', name: { a: 1 }, v: 1 }, { role: 'host' }), null);
+  assert.equal(cleanPeerMessage({ t: 'hello', name: 'n', v: 'old' }, { role: 'host' }).v, -1, 'a bad version still gets the mismatch reply');
+  assert.equal(cleanPeerMessage({ t: 'error', msg: 'x'.repeat(5000) }, guest).msg.length, 120);
+}
+console.log('Co-op placement, transit, duel isolation, plate delay and chamber routes, peer message validation passed');
