@@ -39,3 +39,12 @@ export const PLAYER_STYLE = [
   { main: '#3cf0ff', dark: '#0b5c69', portals: ['#21d9ff', '#8a5cff'], label: 'CYAN' },
   { main: '#ffb020', dark: '#6b4300', portals: ['#ffb020', '#ff3d7f'], label: 'AMBER' },
 ];
+
+export const COOP = {
+  snap: 20,         // pixels beyond the edge of a legal opening
+  markerRadius: 18,
+  entrySlack: 18,
+  exitGrace: 0.32,  // seconds, only at the exit just used
+  plateHold: 0.35,
+  doorRate: 3.5,
+};
