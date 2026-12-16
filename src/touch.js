@@ -3,6 +3,8 @@
 //   left thumb:  move left / right
 //   right thumb: jump, fire, rift A, rift B (rifts open toward the aim point)
 //   anywhere else on the screen: touch or drag to aim
+// On a phone the pad lies over the arena, so a button fades while the player's own
+// character is behind it (see TouchPad.uncover).
 const BUTTONS = [
   { id: 'left', code: 'KeyA', label: '◀', aria: 'Move left', side: 'l' },
   { id: 'right', code: 'KeyD', label: '▶', aria: 'Move right', side: 'l' },
@@ -15,6 +17,18 @@ const BUTTONS = [
 
 export function isTouchDevice() {
   return matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
+}
+
+// Space kept clear around the character, in CSS pixels, so a button fades just before
+// the character walks under it and not when half of it is already hidden.
+export const UNCOVER_MARGIN = 10;
+
+// Pure: for each button rectangle, does it lie over `box` (grown by `margin`)? Both are
+// in the same screen coordinates as { left, top, right, bottom }. No box, nothing covered.
+export function coveredBy(rects, box, margin = UNCOVER_MARGIN) {
+  return rects.map((r) => !!box
+    && r.left < box.right + margin && r.right > box.left - margin
+    && r.top < box.bottom + margin && r.bottom > box.top - margin);
 }
 
 // One on-screen button. Several fingers can hold it at once; its key is released
@@ -56,6 +70,9 @@ export class TouchPad {
   constructor(input, { onPause } = {}) {
     this.input = input;
     this.buttons = [];
+    this.els = [];    // every button on screen, the pause button included
+    this.rects = null; // their screen rectangles, measured when first needed
+    this.faded = [];
     this.root = document.createElement('div');
     this.root.id = 'touchpad';
     this.root.setAttribute('aria-hidden', 'true'); // keyboard users have real keys
@@ -70,6 +87,7 @@ export class TouchPad {
       el.tabIndex = -1;
       el.setAttribute('aria-label', b.aria);
       this.buttons.push(this.bind(el, b.code));
+      this.els.push(el);
       (b.side === 'l' ? left : right).appendChild(el);
     }
     const pause = document.createElement('button');
@@ -78,6 +96,7 @@ export class TouchPad {
     pause.setAttribute('aria-label', 'Menu');
     pause.innerHTML = '<span></span><span></span>';
     pause.addEventListener('pointerdown', (e) => { e.preventDefault(); onPause?.(); });
+    this.els.push(pause);
     this.root.append(left, right, pause);
     document.body.appendChild(this.root);
 
@@ -101,8 +120,25 @@ export class TouchPad {
     window.addEventListener('pagehide', reset);
     document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
     // Leaving play (pause menu, end screen, back to menu) hides the pad mid-press too.
-    new MutationObserver(() => { if (!document.body.classList.contains('playing')) reset(); })
+    // The same class changes show and hide the pad, which moves its buttons.
+    new MutationObserver(() => { this.rects = null; if (!document.body.classList.contains('playing')) reset(); })
       .observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    const moved = () => { this.rects = null; };
+    window.addEventListener('resize', moved);
+    window.addEventListener('orientationchange', moved);
+  }
+
+  // Fade the buttons that lie over `box` (the local character, in screen pixels) and
+  // restore the rest. Called once a frame; it touches the DOM only when a button changes.
+  uncover(box) {
+    const cl = document.body.classList;
+    if (!cl.contains('touch') || !cl.contains('playing')) return;
+    this.rects ||= this.els.map((el) => el.getBoundingClientRect());
+    coveredBy(this.rects, box).forEach((fade, i) => {
+      if (fade === !!this.faded[i]) return;
+      this.faded[i] = fade;
+      this.els[i].classList.toggle('faded', fade);
+    });
   }
 
   releaseAll() { for (const b of this.buttons) b.releaseAll(); }
