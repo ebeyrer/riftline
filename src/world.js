@@ -15,7 +15,7 @@ export class World {
   keyAt(tx, ty) { return this.lv.key[ty * COLS + tx]; }
   solidAt(tx, ty) {
     const t = this.tile(tx, ty);
-    if (t === T.PANEL || t === T.METAL || t === T.PAD) return true;
+    if (t === T.PANEL || t === T.METAL || t === T.PAD || t === T.SWITCH) return true;
     if (t === T.DOOR) return !this.doorOpen[this.keyAt(tx, ty)];
     return false;
   }

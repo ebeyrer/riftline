@@ -8,6 +8,7 @@ A 2-player online game about rifts: two linked openings in space. Shoot a rift o
 
 - **Duel (1 v 1 online).** Fire bolts through your rifts to hit your friend from unexpected angles. There are three arenas. The first player to 5 kills wins.
 - **Co-op (2 players online).** A campaign of three test chambers. You hold doors open for each other, fall into a rift to launch high, and carry a cube to a plate. Both players must reach the exit.
+- **Solo (1 player, offline).** Five puzzle chambers for one: link two rifts, keep your speed through them, carry a cube to a plate, and bend a bolt through a rift to hit a switch you cannot reach. They unlock in order and your progress is saved in the browser.
 - **Practice vs drone.** A solo duel against a bot.
 
 ## How to play with a friend
@@ -36,8 +37,9 @@ Press **Play** (or `P`) to test the level alone right away, and `Esc` to go back
 | `W` / `Space` | Jump |
 | Left click / `Q` | Open rift A |
 | Right click / `E` | Open rift B |
-| `F` / `Shift` | Fire a bolt (duel) · grab a cube (co-op) |
+| `F` / `Shift` | Fire a bolt (duel) · grab a cube (co-op) · both (solo: grabs when a cube is in reach, fires otherwise) |
 | `R` | Close your rifts |
+| `T` | Restart the chamber (solo) |
 | `Esc` · `M` | Menu · mute |
 
 On a phone or tablet, on-screen buttons appear while you play: move on the left; jump, fire, rift A and rift B on the right. Touch or drag anywhere else to aim. Landscape gives the biggest arena.
@@ -55,7 +57,7 @@ On a phone or tablet, on-screen buttons appear while you play: move on the left;
 ```bash
 npm install
 npm run dev      # http://localhost:5199
-npm run check    # headless checks: levels, rift physics, co-op routes
+npm run check    # headless checks: levels, rift physics, co-op routes, solo chambers (replayed to the exit)
 npm run build
 ```
 

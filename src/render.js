@@ -206,6 +206,7 @@ export class Renderer {
     this.drawHazards(ctx, game, time);
     this.drawPads(ctx, game, time);
     this.drawDoors(ctx, game, time);
+    game.drawExtras?.(ctx, this, time); // solo chambers draw their bolt switches
     this.drawButtons(ctx, game);
     if (game.mode === 'coop') {
       for (const [x, y, ny] of game.def.marks || []) {

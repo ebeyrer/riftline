@@ -523,7 +523,7 @@ export class Game {
   }
 
   updateButtons(dt) {
-    const pressedKeys = {};
+    const pressedKeys = { ...this.latched }; // solo chambers: doors a bolt switch has opened for good
     const bodies = [];
     for (const p of this.players) if (p.alive) bodies.push(p.body);
     for (const c of this.cubes) bodies.push(c.body);
