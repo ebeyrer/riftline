@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#03050b" />
   <title>RIFTLINE — 2-player rift duels and co-op</title>
-  <meta name="description" content="A 2-player online game about shooting rifts through space. Duel a friend or solve co-op chambers together. No install, no account." />
+  <meta name="description" content="A 2-player online game about shooting rifts through space. Duel a friend, solve co-op chambers together, or play the solo puzzle chambers. No install, no account." />
   <meta property="og:title" content="RIFTLINE" />
   <meta property="og:description" content="Two players. Two rifts each. Momentum is conserved." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -52,6 +52,16 @@
       </section>
 
       <section class="card">
+        <header><h2>Solo</h2><span class="tag">1 player offline</span></header>
+        <p>Five puzzle chambers for one. Link rifts, keep your speed, haul a cube, bend a bolt. They unlock in order.</p>
+        <div class="chips" id="solo-chips"></div>
+        <div class="row">
+          <button class="btn primary mint" id="play-solo">Play solo</button>
+          <span class="solo-count" id="solo-count" role="status"></span>
+        </div>
+      </section>
+
+      <section class="card">
         <header><h2>Join a friend</h2></header>
         <div class="row">
           <input id="join-code" class="code-input" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" />
@@ -69,6 +79,7 @@
         <dt><kbd>Right click</kbd> / <kbd>E</kbd></dt><dd>Open rift B</dd>
         <dt><kbd>F</kbd> / <kbd>Shift</kbd></dt><dd>Fire bolt · grab cube</dd>
         <dt><kbd>R</kbd></dt><dd>Close your rifts</dd>
+        <dt><kbd>T</kbd></dt><dd>Restart chamber (solo)</dd>
         <dt><kbd>Esc</kbd> · <kbd>M</kbd></dt><dd>Menu · mute</dd>
       </dl>
       <dl class="keys keys-touch">
@@ -78,7 +89,7 @@
         <dt><kbd>A</kbd> <kbd>B</kbd></dt><dd>Open rift A or B at your aim</dd>
         <dt><kbd>FIRE</kbd></dt><dd>Fire bolt · grab cube</dd>
         <dt><kbd>⟲</kbd></dt><dd>Close your rifts</dd>
-        <dt><kbd>❚❚</kbd></dt><dd>Menu</dd>
+        <dt><kbd>❚❚</kbd></dt><dd>Menu · restart chamber (solo)</dd>
       </dl>
       <h3>Rules of the rift</h3>
       <ul class="rules">

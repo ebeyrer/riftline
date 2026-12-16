@@ -205,6 +205,7 @@ export class Renderer {
     this.drawHazards(ctx, game, time);
     this.drawPads(ctx, game, time);
     this.drawDoors(ctx, game, time);
+    game.drawExtras?.(ctx, this, time); // solo chambers draw their bolt switches
     this.drawButtons(ctx, game);
     for (const c of game.closing) this.drawPortal(ctx, c, time, false, 1 - c.t / 0.3);
     for (const p of game.portalList) this.drawPortal(ctx, p, time, !!p.link, Math.min(1, (time - p.born) / 0.25));

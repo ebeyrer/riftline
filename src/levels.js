@@ -5,6 +5,7 @@ import { COLS, ROWS, TILE, T, CUBE_S } from './constants.js';
 //  ~  plasma (deadly)                     ^  launch pad
 //  .  air      1/2 spawns    o cube       G  exit beacon
 //  a/b pressure plates  ->  A/B doors (a door is open while any plate with its letter is pressed)
+//  s  bolt switch       ->  S doors (solo chambers: a bolt that hits the switch opens them for good)
 
 const r = (...parts) => parts.map(([c, n]) => c.repeat(n)).join('');
 const open = (l = '#', rgt = '#') => r([l, 1], ['.', 38], [rgt, 1]);
@@ -167,6 +168,7 @@ const CHAR_TILE = {
   '.': T.EMPTY, '#': T.PANEL, X: T.METAL, '~': T.HAZARD, '^': T.PAD, G: T.GOAL,
   '1': T.EMPTY, '2': T.EMPTY, o: T.EMPTY,
   a: T.BUTTON, b: T.BUTTON, A: T.DOOR, B: T.DOOR,
+  s: T.SWITCH, S: T.DOOR,
 };
 
 export function parseLevel(def) {
@@ -176,7 +178,7 @@ export function parseLevel(def) {
   const key = new Array(COLS * ROWS).fill(null);
   const lv = {
     id: def.id, name: def.name, mode: def.mode, hint: def.hint || '',
-    grid, key, spawns: [null, null], cubes: [], buttons: [], doors: [], goals: [],
+    grid, key, spawns: [null, null], cubes: [], buttons: [], switches: [], doors: [], goals: [],
   };
   rows.forEach((row, ty) => {
     if (row.length !== COLS) throw new Error(`${def.id}: row ${ty} has ${row.length} cols`);
@@ -189,12 +191,14 @@ export function parseLevel(def) {
       if (ch === '1' || ch === '2') lv.spawns[+ch - 1] = { x: tx * TILE + TILE / 2, y: (ty + 1) * TILE };
       else if (ch === 'o') lv.cubes.push({ x: tx * TILE + TILE / 2, y: (ty + 1) * TILE - CUBE_S / 2 });
       else if (t === T.BUTTON) { key[i] = ch.toUpperCase(); lv.buttons.push({ tx, ty, key: key[i] }); }
+      else if (t === T.SWITCH) { key[i] = ch.toUpperCase(); lv.switches.push({ tx, ty, key: key[i] }); }
       else if (t === T.DOOR) { key[i] = ch; lv.doors.push({ tx, ty, key: ch }); }
       else if (t === T.GOAL) lv.goals.push({ tx, ty });
     }
   });
-  if (!lv.spawns[0] || !lv.spawns[1]) throw new Error(`${def.id}: missing spawn`);
-  for (const d of lv.doors) if (!lv.buttons.some((b) => b.key === d.key)) throw new Error(`${def.id}: door ${d.key} has no plate`);
+  // Solo chambers have one player, so they need only the first spawn.
+  if (!lv.spawns[0] || (!lv.spawns[1] && !def.solo)) throw new Error(`${def.id}: missing spawn`);
+  for (const d of lv.doors) if (![...lv.buttons, ...lv.switches].some((b) => b.key === d.key)) throw new Error(`${def.id}: door ${d.key} has no plate`);
   if (def.mode === 'coop' && !lv.goals.length) throw new Error(`${def.id}: no exit`);
   return lv;
 }

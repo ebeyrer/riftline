@@ -7,6 +7,7 @@ import { Input } from './input.js';
 import { TouchPad } from './touch.js';
 import { Net, makeCode, cleanCode } from './net.js';
 import { unlockAudio, toggleMute, isMuted, sfx } from './audio.js';
+import { initSolo } from './solo.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
@@ -345,6 +346,8 @@ $('#join').onclick = () => joinRoom($('#join-code').value);
 $('#join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') joinRoom($('#join-code').value); });
 $('#join-code').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
 $('#lobby-cancel').onclick = () => toMenu();
+// Solo puzzle chambers live in solo.js: menu card, progress, restart, end screens.
+const solo = initSolo({ state, input, show, endScreen, toMenu, myName });
 const inviteLink = () => `${location.origin}${location.pathname}?room=${state.session?.code || ''}`;
 async function copy(text, what) {
   try { await navigator.clipboard.writeText(text); toast(`${what} copied.`, 'info', 1800); }
@@ -393,6 +396,7 @@ function togglePause() {
   const online = !!state.net;
   overlay(online ? 'Menu' : 'Paused', online ? 'The match keeps running while this is open.' : '', [
     { label: 'Resume', primary: true, onClick: togglePause },
+    ...solo.pauseButtons(),
     { label: online ? 'Leave match' : 'Quit to menu', onClick: () => toMenu() },
   ]);
 }

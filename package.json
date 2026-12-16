@@ -7,7 +7,7 @@
     "dev": "vite --port 5199",
     "build": "vite build",
     "preview": "vite preview --port 5199",
-    "check": "node scripts/check.mjs && node scripts/check-touch.mjs"
+    "check": "node scripts/check.mjs && node scripts/check-touch.mjs && node scripts/check-solo.mjs"
   },
   "dependencies": {
     "peerjs": "^1.5.4"

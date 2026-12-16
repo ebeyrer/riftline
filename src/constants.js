@@ -4,7 +4,7 @@ export const ROWS = 22;
 export const WORLD_W = TILE * COLS;
 export const WORLD_H = TILE * ROWS;
 
-export const T = { EMPTY: 0, PANEL: 1, METAL: 2, HAZARD: 3, PAD: 4, DOOR: 5, BUTTON: 6, GOAL: 7 };
+export const T = { EMPTY: 0, PANEL: 1, METAL: 2, HAZARD: 3, PAD: 4, DOOR: 5, BUTTON: 6, GOAL: 7, SWITCH: 8 };
 
 export const PHYS = {
   gravity: 1900,
