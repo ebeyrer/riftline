@@ -33,7 +33,7 @@ function checkFrameTime(ms) {
   }
 }
 const input = new Input(canvas, renderer);
-new TouchPad(input, { onPause: () => { if (state.game) togglePause(); } });
+const pad = new TouchPad(input, { onPause: () => { if (state.game) togglePause(); } });
 
 const params = new URLSearchParams(location.search);
 const state = {
@@ -424,6 +424,9 @@ function frame(now) {
     renderer.draw(state.demo, { showAim: false, hud: false });
   } else {
     renderer.draw(g, { showAim: !state.paused, hud: true });
+    // On a phone the pad lies over the arena: fade any button the player is behind.
+    const me = g.players[g.localIdx];
+    pad.uncover(me?.alive ? renderer.toScreenBox(me.body) : null);
   }
   requestAnimationFrame(frame);
 }

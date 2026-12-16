@@ -42,7 +42,7 @@ Press **Play** (or `P`) to test the level alone right away, and `Esc` to go back
 | `T` | Restart the chamber (solo) |
 | `Esc` · `M` | Menu · mute |
 
-On a phone or tablet, on-screen buttons appear while you play: move on the left; jump, fire, rift A and rift B on the right. Touch or drag anywhere else to aim. Landscape gives the biggest arena.
+On a phone or tablet, on-screen buttons appear while you play: move on the left; jump, fire, rift A and rift B on the right. Touch or drag anywhere else to aim. Landscape gives the biggest arena. The buttons are see-through, and one fades while your character is behind it, so the pad never hides you.
 
 ## Technical summary
 

@@ -49,6 +49,15 @@ export class Renderer {
     return { x: (cx - v.ox) / v.scale, y: (cy - v.oy) / v.scale };
   }
 
+  // A world box given by its centre and size (a body), as a rectangle in CSS pixels.
+  toScreenBox({ x, y, w, h }) {
+    const v = this.view;
+    return {
+      left: v.ox + (x - w / 2) * v.scale, right: v.ox + (x + w / 2) * v.scale,
+      top: v.oy + (y - h / 2) * v.scale, bottom: v.oy + (y + h / 2) * v.scale,
+    };
+  }
+
   // ---------- static layers ----------
   makeBackground() {
     const c = document.createElement('canvas');
