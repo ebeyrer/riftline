@@ -101,4 +101,15 @@ for (const def of [COOP_LEVELS[0], COOP_LEVELS[2]]) {
   if (def.id === 'handshake') assert(p.body.x > 21 * TILE);
   else assert(p.body.y < 9 * TILE);
 }
-console.log('Co-op placement, transit, duel isolation, plate delay and chamber routes passed');
+// A peer's state message can carry any lastSlot; the painted renderer indexes portal colours with it.
+const { pigment } = await import('../src/watercolor.js');
+const { mix } = await import('../src/watercolor-sprites.js');
+const { PLAYER_STYLE } = await import('../src/constants.js');
+for (const ls of [2, -1, 'constructor', '__proto__', null, 1, 0]) {
+  const online = new Game({ def: COOP_LEVELS[0], net: { send() {} }, localIdx: 0, round: 1 });
+  online.onNet({ t: 'p', r: 1, x: 100, y: 100, vx: 0, vy: 0, ax: 0, ay: 0, f: 1, hp: 3, al: 1, inv: 0, h: -1, tp: 0, g: 1, ls });
+  const remote = online.players[1];
+  assert(remote.lastSlot === 0 || remote.lastSlot === 1, `lastSlot ${String(ls)}`);
+  assert.equal(typeof mix(pigment(PLAYER_STYLE[1].portals[remote.lastSlot]), '#152442', 0.4), 'string');
+}
+console.log('Co-op placement, transit, duel isolation, plate delay and chamber routes, peer lastSlot clamp passed');

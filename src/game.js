@@ -618,7 +618,9 @@ export class Game {
         if (prev && m.al && !prev.al) { b.x = m.x; b.y = m.y; this.respawnFxOnly(rp); }
         if (snap) { b.x = m.x; b.y = m.y; }
         rp.net = { ...m, recv: this.time };
-        rp.aimX = m.ax; rp.aimY = m.ay; rp.facing = m.f; rp.hp = m.hp; rp.invuln = m.inv; rp.lastSlot = m.ls || 0;
+        rp.aimX = m.ax; rp.aimY = m.ay; rp.facing = m.f; rp.hp = m.hp; rp.invuln = m.inv;
+        // Only 0 or 1: the watercolor renderer paints st.portals[lastSlot] and throws on anything else.
+        rp.lastSlot = m.ls === 1 ? 1 : 0;
         rp.alive = !!m.al; // the death effect itself comes with the 'died' message
         rp.holding = m.h;
         b.tp = m.tp;
