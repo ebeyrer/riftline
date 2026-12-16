@@ -8,6 +8,7 @@ import { Renderer, formatTime } from './render.js';
 import { Input } from './input.js';
 import { unlockAudio, toggleMute } from './audio.js';
 import * as C from './level-codec.js';
+import { BACKDROP_IDS } from './backdrops.js';
 import * as S from './level-store.js';
 import { storedLook, saveLook } from './look.js';
 
@@ -30,6 +31,7 @@ class EditorRenderer extends Renderer {
     this.canvas.style.height = h + 'px';
     const scale = Math.min(w / WORLD_W, h / WORLD_H);
     this.view = { scale, ox: (w - WORLD_W * scale) / 2, oy: (h - WORLD_H * scale) / 2, dpr };
+    this.rescaleBackdrop();
   }
   toWorld(cx, cy) {
     const r = this.canvas.getBoundingClientRect();
@@ -358,6 +360,7 @@ function syncForm() {
   if (document.activeElement !== $('#lv-name')) $('#lv-name').value = lv.name;
   if (document.activeElement !== $('#lv-hint')) $('#lv-hint').value = lv.hint;
   $('#lv-mode').value = lv.mode;
+  $('#lv-backdrop').value = lv.backdrop;
   $('#lv-w').value = w;
   $('#lv-h').value = h;
   $('#save-name').textContent = lv.name;
@@ -368,6 +371,12 @@ const metaChange = (meta) => { try { commit(C.withMeta(ed.level, meta)); } catch
 $('#lv-name').addEventListener('change', (e) => metaChange({ name: e.target.value }));
 $('#lv-hint').addEventListener('change', (e) => metaChange({ hint: e.target.value }));
 $('#lv-mode').addEventListener('change', (e) => metaChange({ mode: e.target.value }));
+// Backdrop recipes: '' keeps the plain wash. Labels come from the ids ('dawn-cliffs' -> 'Dawn cliffs').
+$('#lv-backdrop').replaceChildren(...['', ...BACKDROP_IDS].map((id) => {
+  const label = id ? id[0].toUpperCase() + id.slice(1).replace(/-/g, ' ') : 'Plain wash';
+  return Object.assign(document.createElement('option'), { value: id, textContent: label });
+}));
+$('#lv-backdrop').addEventListener('change', (e) => metaChange({ backdrop: e.target.value }));
 $('#lv-resize').onclick = () => {
   const w = parseInt($('#lv-w').value, 10), h = parseInt($('#lv-h').value, 10);
   if (!Number.isFinite(w) || !Number.isFinite(h)) { status('Enter a width and a height.', 'error'); return; }

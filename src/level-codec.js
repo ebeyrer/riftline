@@ -2,6 +2,7 @@
 // conversion to the engine's level definition (see levels.js for the character legend).
 // Everything here is pure and DOM-free so it also runs under plain node (scripts/check-editor.mjs).
 import { COLS, ROWS } from './constants.js';
+import { BACKDROP_IDS } from './backdrops.js';
 
 export const LIMITS = Object.freeze({
   minW: 12, maxW: COLS, minH: 8, maxH: ROWS,
@@ -31,10 +32,15 @@ const cutText = (s, n) => Array.from(s).slice(0, n).join('').trim();
 
 const count = (rows, ch) => rows.reduce((n, row) => n + row.split(ch).length - 1, 0);
 
-/** Validates any untrusted object and returns a frozen level { name, mode, hint, rows }. Throws LevelError. */
+// A painted backdrop recipe, or '' for the plain wash. Unknown ids (say, from a newer
+// version) fall back to the plain wash rather than rejecting the level.
+const cleanBackdrop = (id) => (BACKDROP_IDS.includes(id) ? id : '');
+
+/** Validates any untrusted object and returns a frozen level { name, mode, hint, backdrop, rows }. Throws LevelError. */
 export function validateLevel(obj) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) fail('Not a level object.');
-  const { name = 'Untitled', mode = 'coop', hint = '', map } = obj;
+  const { name = 'Untitled', mode = 'coop', hint = '', backdrop = '', map } = obj;
+  if (typeof backdrop !== 'string') fail('The backdrop must be a name.');
   if (typeof name !== 'string' || name.length > LIMITS.name * 4) fail('The name must be short text.');
   if (typeof hint !== 'string' || hint.length > LIMITS.hint * 4) fail('The hint must be short text.');
   if (!MODES.includes(mode)) fail(`Unknown mode. Use one of: ${MODES.join(', ')}.`);
@@ -54,14 +60,16 @@ export function validateLevel(obj) {
   if (count(rows, 'a') + count(rows, 'b') > LIMITS.plates) fail(`At most ${LIMITS.plates} plates.`);
   if (count(rows, 'A') + count(rows, 'B') > LIMITS.doors) fail(`At most ${LIMITS.doors} door tiles.`);
   const cleanName = cutText(cleanText(name), LIMITS.name) || 'Untitled';
-  return Object.freeze({ name: cleanName, mode, hint: cutText(cleanText(hint), LIMITS.hint), rows: Object.freeze(rows) });
+  return Object.freeze({ name: cleanName, mode, hint: cutText(cleanText(hint), LIMITS.hint), backdrop: cleanBackdrop(backdrop), rows: Object.freeze(rows) });
 }
 
 export const levelSize = (level) => ({ w: level.rows[0].length, h: level.rows.length });
 
 // ---------- JSON ----------
 export function levelToObject(level) {
-  return { riftline: 1, name: level.name, mode: level.mode, hint: level.hint, map: [...level.rows] };
+  const obj = { riftline: 1, name: level.name, mode: level.mode, hint: level.hint, map: [...level.rows] };
+  if (level.backdrop) obj.backdrop = level.backdrop;
+  return obj;
 }
 
 export const levelToJSON = (level) => JSON.stringify(levelToObject(level), null, 2);
@@ -102,10 +110,12 @@ function rle(rows) {
   return out;
 }
 
-/** Compact, URL-safe text for a level: r1.<mode>.<w>.<h>.<tiles>.<name>.<hint>. Throws if too long. */
+/** Compact, URL-safe text for a level: r1.<mode>.<w>.<h>.<tiles>.<name>.<hint>[.<backdrop>]. Throws if too long. */
 export function encodeShare(level) {
   const { w, h } = levelSize(level);
-  const s = ['r1', level.mode === 'coop' ? 'c' : 'd', w, h, rle(level.rows), b64url(level.name), b64url(level.hint)].join('.');
+  const parts = ['r1', level.mode === 'coop' ? 'c' : 'd', w, h, rle(level.rows), b64url(level.name), b64url(level.hint)];
+  if (level.backdrop) parts.push(level.backdrop);
+  const s = parts.join('.');
   if (s.length > LIMITS.share) fail(`This level is too detailed for a link (${s.length} of ${LIMITS.share} characters). Use Export instead.`);
   return s;
 }
@@ -115,8 +125,9 @@ export function decodeShare(text) {
   if (typeof text !== 'string' || !text) fail('The link has no level in it.');
   if (text.length > LIMITS.share) fail('That link is too long to be a level.');
   const parts = text.split('.');
-  if (parts.length !== 7 || parts[0] !== 'r1') fail('The link is not a Riftline level, or it is from a newer version.');
-  const [, m, ws, hs, tiles, name, hint] = parts;
+  if ((parts.length !== 7 && parts.length !== 8) || parts[0] !== 'r1') fail('The link is not a Riftline level, or it is from a newer version.');
+  const [, m, ws, hs, tiles, name, hint, backdrop = ''] = parts;
+  if (!/^[a-z-]{0,32}$/.test(backdrop)) fail('The link text is damaged.');
   if (m !== 'c' && m !== 'd') fail('The link has an unknown mode.');
   if (!/^\d{1,2}$/.test(ws) || !/^\d{1,2}$/.test(hs)) fail('The link has a bad size.');
   const w = +ws, h = +hs;
@@ -136,7 +147,7 @@ export function decodeShare(text) {
   }
   if (flat.length !== total) fail('The tiles in the link do not fit the level size.');
   const map = Array.from({ length: h }, (_, y) => flat.slice(y * w, y * w + w));
-  return validateLevel({ name: unb64url(name), mode: m === 'c' ? 'coop' : 'battle', hint: unb64url(hint), map });
+  return validateLevel({ name: unb64url(name), mode: m === 'c' ? 'coop' : 'battle', hint: unb64url(hint), backdrop, map });
 }
 
 // ---------- editing (pure; every function returns a new level) ----------
@@ -190,7 +201,7 @@ export function toDef(level, id = 'custom') {
     const row = level.rows[y - oy];
     return row === undefined ? 'X'.repeat(COLS) : 'X'.repeat(ox) + row + 'X'.repeat(COLS - ox - w);
   });
-  return { id, name: level.name.toUpperCase(), mode: level.mode, hint: level.hint, map };
+  return { id, name: level.name.toUpperCase(), mode: level.mode, hint: level.hint, backdrop: level.backdrop || undefined, map };
 }
 
 /** Problems that stop a solo test run, as plain sentences (empty when playable). */
