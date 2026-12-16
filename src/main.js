@@ -1,5 +1,5 @@
 import './style.css';
-import { STEP, PROTOCOL } from './constants.js';
+import { STEP, PROTOCOL, WORLD_W, WORLD_H } from './constants.js';
 import { BATTLE_LEVELS, COOP_LEVELS } from './levels.js';
 import { Game } from './game.js';
 import { Renderer, formatTime } from './render.js';
@@ -10,6 +10,7 @@ import { unlockAudio, toggleMute, isMuted, sfx } from './audio.js';
 import { storedLook, saveLook, stepLook, IDLE_TRACKER } from './look.js';
 import { initSolo } from './solo.js';
 import { cleanPeerMessage, GAME_TYPES } from './peer-msg.js';
+import { initMenu, arrowGrid } from './menu.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
@@ -23,6 +24,7 @@ look.onchange = () => {
   renderer.setStyle(look.value);
   lookState = { look: look.value, tracker: IDLE_TRACKER };
   saveLook(storage, look.value);
+  paintSettings();
 };
 
 function checkFrameTime(ms) {
@@ -30,6 +32,7 @@ function checkFrameTime(ms) {
   if (lookState.look !== look.value) {
     look.value = lookState.look;
     renderer.setStyle(lookState.look);
+    paintSettings();
   }
 }
 const input = new Input(canvas, renderer);
@@ -45,14 +48,28 @@ const state = {
   paused: false,
   arena: 0,
   level: 0,
+  menuBackdrop: null, // { id, seed } of the solo chamber picked in the menu
 };
 
 // ---------- name ----------
 const nameInput = $('#name');
 const defaultName = () => ['Nova', 'Vex', 'Juno', 'Orbit', 'Pixel', 'Echo', 'Kite', 'Flux'][Math.floor(Math.random() * 8)];
 nameInput.value = params.get('name') || localStorage.getItem('riftline.name') || defaultName();
-nameInput.addEventListener('input', () => localStorage.setItem('riftline.name', nameInput.value.trim()));
+nameInput.addEventListener('input', () => { localStorage.setItem('riftline.name', nameInput.value.trim()); paintSettings(); });
 const myName = () => (nameInput.value.trim() || 'Player').slice(0, 12);
+
+// ---------- menu sections ----------
+// The Settings row shows what is set without opening it.
+function paintSettings() {
+  $('#settings-meta').textContent = `${myName()} · ${look.options[look.selectedIndex]?.text || ''}`;
+}
+paintSettings();
+const menu = initMenu($('#menu'));
+arrowGrid($('#solo-grid'), () => getComputedStyle($('#solo-grid')).gridTemplateColumns.split(' ').length);
+// The menu backdrop leans gently toward the pointer (Backdrop.draw skips it under reduced motion).
+let menuFocus = null;
+window.addEventListener('pointermove', (e) => { if (!state.game && e.pointerType === 'mouse') menuFocus = renderer.toWorld(e.clientX, e.clientY); });
+const MENU_CENTRE = { x: WORLD_W / 2, y: WORLD_H / 2 };
 
 // ---------- chips ----------
 function chips(el, items, key, cls) {
@@ -339,7 +356,7 @@ $('#join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') join
 $('#join-code').addEventListener('input', (e) => { e.target.value = cleanCode(e.target.value); });
 $('#lobby-cancel').onclick = () => toMenu();
 // Solo puzzle chambers live in solo.js: menu card, progress, restart, end screens.
-const solo = initSolo({ state, input, show, endScreen, toMenu, myName });
+const solo = initSolo({ state, input, show, endScreen, toMenu, myName, onSelect: (lv) => { state.menuBackdrop = { id: lv.backdrop, seed: lv.id }; } });
 const inviteLink = () => `${location.origin}${location.pathname}?room=${state.session?.code || ''}`;
 async function copy(text, what) {
   try { await navigator.clipboard.writeText(text); toast(`${what} copied.`, 'info', 1800); }
@@ -421,7 +438,7 @@ function frame(now) {
   if (steps >= 6) acc = 0;
   if (!g) {
     if (state.demoNext > 0) { state.demoNext -= dt; if (state.demoNext <= 0) newDemo(); }
-    renderer.draw(state.demo, { showAim: false, hud: false });
+    renderer.draw(state.demo, { showAim: false, hud: false, backdrop: state.menuBackdrop, focus: menuFocus || MENU_CENTRE });
   } else {
     renderer.draw(g, { showAim: !state.paused, hud: true });
     // On a phone the pad lies over the arena: fade any button the player is behind.
@@ -436,6 +453,8 @@ requestAnimationFrame(frame);
 const room = params.get('room');
 const hostParam = params.get('host');
 if (room) {
+  // Open the Join section for this visit, so the code is there if the join fails.
+  menu.open('join', { persist: false, scroll: false });
   $('#join-code').value = cleanCode(room);
   joinRoom(room);
 } else if (hostParam === 'battle' || hostParam === 'coop') {
@@ -448,6 +467,7 @@ if (room) {
 // expose for debugging in dev only
 if (import.meta.env.DEV) {
   window.__rift = state;
+  window.__riftRenderer = renderer;
   // Advance the simulation by hand (a hidden tab gets no animation frames).
   window.__riftStep = (n = 60) => {
     const sim = state.game || state.demo;

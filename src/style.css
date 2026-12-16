@@ -24,7 +24,6 @@ body.playing canvas#game { cursor: none; }
   display: flex; align-items: center; justify-content: center; gap: 24px;
   padding: 24px;
 }
-#menu { justify-content: flex-start; align-items: stretch; padding: 32px 40px; overflow-y: auto; background: linear-gradient(90deg, rgba(3,5,11,0.82) 0%, rgba(3,5,11,0.35) 55%, rgba(3,5,11,0.05) 100%); }
 #lobby, #overlay { background: rgba(3, 5, 11, 0.55); backdrop-filter: blur(3px); }
 
 .panel {
@@ -35,18 +34,13 @@ body.playing canvas#game { cursor: none; }
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.menu-panel { width: 440px; max-width: 100%; padding: 28px 28px 22px; display: flex; flex-direction: column; gap: 14px; align-self: center; }
-.help-panel { width: 340px; padding: 22px 24px; align-self: center; font-size: 13px; color: var(--dim); }
-
-.logo { font-weight: 900; font-size: 58px; letter-spacing: 0.06em; line-height: 0.95; user-select: none; }
+.logo { margin: 0; font-weight: 900; font-size: 58px; letter-spacing: 0.06em; line-height: 0.95; user-select: none; }
 .logo-a { color: var(--cyan); text-shadow: 0 0 18px rgba(60, 240, 255, 0.7), 0 0 50px rgba(60, 240, 255, 0.35); }
 .logo-b { color: var(--amber); text-shadow: 0 0 18px rgba(255, 176, 32, 0.7), 0 0 50px rgba(255, 176, 32, 0.35); margin-left: 4px; }
 .logo span { display: inline-block; animation: flicker 6s infinite; }
 .logo-b { animation-delay: 1.3s !important; }
 @keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: 0.55; } 94% { opacity: 1; } 96% { opacity: 0.7; } }
-.tagline { margin: -4px 0 4px; color: var(--dim); font-size: 14px; }
 
-.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; }
 input {
   font: inherit; font-size: 15px; color: var(--ink);
   background: rgba(255, 255, 255, 0.05);
@@ -56,11 +50,6 @@ input {
 input:focus { border-color: rgba(60, 240, 255, 0.6); box-shadow: 0 0 0 3px rgba(60, 240, 255, 0.15); }
 .code-input { flex: 1; text-transform: uppercase; letter-spacing: 0.4em; font-family: ui-monospace, Menlo, monospace; font-size: 18px; text-align: center; }
 
-.card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: rgba(255, 255, 255, 0.025); display: flex; flex-direction: column; gap: 10px; }
-.card header { display: flex; align-items: baseline; justify-content: space-between; }
-.card h2 { margin: 0; font-size: 17px; letter-spacing: 0.04em; }
-.card p { margin: 0; font-size: 13px; color: var(--dim); line-height: 1.45; }
-.tag { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
 
 .row { display: flex; gap: 10px; flex-wrap: wrap; }
 .row.center { justify-content: center; }
@@ -86,23 +75,16 @@ input:focus { border-color: rgba(60, 240, 255, 0.6); box-shadow: 0 0 0 3px rgba(
 }
 .chip.on { color: #02161d; background: var(--cyan); border-color: var(--cyan); }
 #level-chips .chip.on { background: var(--gold); border-color: var(--gold); color: #231400; }
-#solo-chips .chip.on { background: var(--mint); border-color: var(--mint); color: #03231a; }
-#solo-chips .chip.done::before { content: '✓ '; }
-#solo-chips .chip.done:not(.on) { color: var(--mint); border-color: rgba(70, 255, 168, 0.35); }
-.chip.locked { opacity: 0.4; cursor: default; }
 .btn.primary.mint { background: linear-gradient(180deg, #6dffbb, #1fc98a); color: #03231a; box-shadow: 0 6px 22px rgba(70, 255, 168, 0.25); }
 .btn.primary.mint:hover { box-shadow: 0 8px 30px rgba(70, 255, 168, 0.42); }
-.solo-count { align-self: center; font-size: 12px; color: var(--dim); letter-spacing: 0.06em; }
 
-.help-panel h3 { margin: 4px 0 10px; color: var(--ink); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; }
-.keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; margin: 0 0 18px; align-items: center; }
+.keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; margin: 0; align-items: center; font-size: 13px; color: var(--dim); }
 .keys dt { white-space: nowrap; }
 .keys dd { margin: 0; color: var(--ink); }
 kbd { display: inline-block; font: 600 11px ui-monospace, Menlo, monospace; color: var(--ink); background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.16); border-bottom-width: 2px; border-radius: 5px; padding: 2px 6px; }
-.rules { margin: 0 0 14px; padding-left: 18px; line-height: 1.55; }
+.rules { margin: 0; padding-left: 18px; line-height: 1.55; font-size: 13px; color: var(--dim); }
 .rules li { margin-bottom: 4px; }
 b.pale { color: #e6eefc; }
-.fine { font-size: 11px; opacity: 0.75; margin: 0; }
 
 .lobby-panel, .overlay-panel { width: 460px; max-width: 100%; padding: 30px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .lobby-mode { font-weight: 900; letter-spacing: 0.3em; color: var(--cyan); font-size: 13px; }
@@ -128,12 +110,9 @@ body.playing .icon-btn { opacity: 0.35; }
 }
 .toast.info { border-color: rgba(60, 240, 255, 0.5); color: #d6f8ff; background: rgba(8, 18, 28, 0.92); }
 
-.mobile-note { display: none; }
-@media (pointer: coarse) { .mobile-note { display: block; color: var(--gold); font-size: 13px; } }
 
 /* ---------- screen transitions (View Transitions API) ---------- */
 .menu-panel, .lobby-panel, .overlay-panel { view-transition-name: panel; }
-.help-panel { view-transition-name: help; }
 #mute { view-transition-name: mute; }
 ::view-transition-group(panel) { animation-duration: 0.42s; animation-timing-function: cubic-bezier(0.2, 0.9, 0.25, 1.05); }
 ::view-transition-old(panel), ::view-transition-new(panel) { height: 100%; object-fit: cover; overflow: clip; }
@@ -141,8 +120,6 @@ body.playing .icon-btn { opacity: 0.35; }
 /* Into the game: the panel collapses into the rift and the arena comes forward. */
 ::view-transition-old(panel):only-child { animation: rift-out 0.34s cubic-bezier(0.5, 0, 0.75, 0) both; }
 ::view-transition-new(panel):only-child { animation: rift-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
-::view-transition-old(help):only-child { animation: rift-out 0.3s ease-in both; }
-::view-transition-new(help):only-child { animation: rift-in 0.36s ease-out both; }
 @keyframes rift-out { to { opacity: 0; transform: scale(0.86) translateY(10px); filter: blur(6px) brightness(1.8); } }
 @keyframes rift-in { from { opacity: 0; transform: scale(1.06) translateY(-8px); filter: blur(8px) brightness(1.6); } }
 
@@ -152,7 +129,7 @@ body.playing .icon-btn { opacity: 0.35; }
   box-shadow: 0 0 0 6px rgba(60, 240, 255, 0.18);
 }
 .btn.primary.gold:focus-visible, #level-chips .chip:focus-visible { outline-color: var(--gold); box-shadow: 0 0 0 6px rgba(255, 226, 122, 0.2); }
-.btn.primary.mint:focus-visible, #solo-chips .chip:focus-visible { outline-color: var(--mint); box-shadow: 0 0 0 6px rgba(70, 255, 168, 0.2); }
+.btn.primary.mint:focus-visible, .tile:focus-visible { outline-color: var(--mint); box-shadow: 0 0 0 6px rgba(70, 255, 168, 0.2); }
 .chip:hover:not(.on):not(.locked) { color: var(--ink); border-color: rgba(140, 180, 255, 0.4); }
 .chip { transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.08s ease; }
 .chip:active { transform: scale(0.96); }
@@ -161,15 +138,12 @@ body.playing .icon-btn { opacity: 0.35; }
 .icon-btn:hover { background: rgba(255, 255, 255, 0.12); }
 .icon-btn.muted { color: var(--dim); }
 
-/* Long menus scroll from the top on short screens instead of clipping the logo. */
-.menu-panel, .help-panel { align-self: auto; margin-block: auto; }
 
 /* ---------- touch controls ---------- */
 #touchpad { display: none; }
 body.touch.playing #touchpad { display: block; }
 /* Aim drags must not turn into page pans, pinch zoom or pull-to-refresh (which would also cancel the pointer). */
 body.touch.playing canvas#game { touch-action: none; }
-body.touch .mobile-note { display: block; }
 #touchpad { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 .tp-cluster { position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); display: grid; gap: 10px; pointer-events: none; }
 .tp-pad-l { left: max(14px, env(safe-area-inset-left)); grid-template-columns: repeat(2, 76px); }
@@ -224,12 +198,8 @@ body.touch.playing .icon-btn { opacity: 0.6; }
   .tp-pad-l { grid-template-columns: repeat(2, 54px); }
 }
 @media (max-width: 560px) {
-  #menu { padding: 16px; }
-  .menu-panel { padding: 22px 18px 18px; }
-  .logo { font-size: 46px; }
   .room-code { font-size: 44px; }
   .icon-btn { top: max(10px, env(safe-area-inset-top)); right: 10px; }
-  #menu .menu-panel { margin-top: 44px; }
 }
 
 /* ---------- reduced motion ---------- */
@@ -238,20 +208,147 @@ body.touch.playing .icon-btn { opacity: 0.6; }
   .btn, .chip, .tp-btn, .tp-pause { transition: none; }
 }
 
-.look { display: flex; align-items: center; justify-content: space-between; color: var(--dim); font-size: 14px; }
-#look { font: inherit; color: #ebf5ff; background: #152039; padding: 6px 12px; border: 1px solid #50627d; border-radius: 8px; }
+.look { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#look { font: inherit; font-size: 15px; text-transform: none; letter-spacing: normal; color: #ebf5ff; background: #152039; padding: 8px 12px; border: 1px solid #50627d; border-radius: 8px; }
 #look:focus-visible { outline: 2px solid #61edec; outline-offset: 3px; }
 
-/* ---------- how to play on small screens ---------- */
+/* ---------- how to play ---------- */
 /* Touch players see the pad's buttons, not keys they don't have. */
 .keys-touch { display: none; }
 body.touch .keys-touch { display: grid; }
 body.touch .keys-kbd { display: none; }
-/* Narrow screens (every phone, small tablets) stack the controls and rules under the
-   menu instead of hiding them; it is the only place the rules of the rift are explained. */
-@media (max-width: 900px) {
-  #menu { flex-direction: column; align-items: center; gap: 16px; }
-  .menu-panel, .help-panel { width: 440px; max-width: 100%; margin-block: 0; }
-  .menu-panel { margin-top: auto; }
-  .help-panel { margin-bottom: auto; }
+.mobile-note { display: none; }
+body.touch .mobile-note { display: block; color: var(--gold); }
+
+/* ---------- main menu ---------- */
+/* One column: the logo, one Play button, then a short list of sections that fold open one
+   at a time. The list scrolls inside the panel, so Play is never pushed off screen. */
+#menu {
+  justify-content: flex-start; align-items: center;
+  padding: max(24px, env(safe-area-inset-top)) 40px max(24px, env(safe-area-inset-bottom)) max(40px, env(safe-area-inset-left));
+  /* Darken only behind the panel; the painted backdrop and the demo match stay clear on the right. */
+  background: linear-gradient(90deg, rgba(3, 5, 11, 0.62), rgba(3, 5, 11, 0.18) 46%, rgba(3, 5, 11, 0) 70%);
 }
+.menu-panel {
+  width: 420px; max-width: 100%; max-height: 100%;
+  display: flex; flex-direction: column; gap: 22px;
+  padding: 28px 20px 14px;
+}
+.menu-head, .menu-play { padding: 0 8px; flex: none; }
+.tagline { margin: 10px 0 0; color: var(--dim); font-size: 14px; line-height: 1.4; }
+
+.play-btn {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  padding: 14px 20px 13px; border-radius: 14px; text-align: left;
+}
+.play-verb { font-size: 22px; font-weight: 900; letter-spacing: 0.05em; line-height: 1.1; }
+.play-chamber { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.72; }
+
+.menu-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 2px;
+  margin: -4px 0 0; padding: 4px 0;
+  scrollbar-width: thin; scrollbar-color: rgba(140, 180, 255, 0.25) transparent;
+}
+.menu-gap { flex: none; height: 12px; }
+
+.dis { flex: none; border-radius: 12px; transition: background 0.2s ease; }
+.dis.open { background: rgba(255, 255, 255, 0.045); }
+.dis-h { margin: 0; font: inherit; }
+.dis-btn {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+  font: inherit; color: var(--ink); text-align: left; text-decoration: none;
+  transition: background 0.15s ease;
+}
+.dis-btn:hover { background: rgba(255, 255, 255, 0.06); }
+.dis.open .dis-btn:hover { background: rgba(255, 255, 255, 0.03); }
+.dis-title { font-size: 16px; font-weight: 800; letter-spacing: 0.03em; }
+.dis-meta { margin-left: auto; font-size: 12px; color: var(--dim); letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dis-chev { flex: none; color: var(--dim); transition: transform 0.22s ease; }
+.dis.open .dis-chev { transform: rotate(180deg); color: var(--ink); }
+.quiet .dis-title { font-size: 14px; font-weight: 700; color: #c4cde3; }
+.dis-link.quiet { min-height: 44px; }
+.dis-btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+
+/* Folding uses the 0fr -> 1fr grid row trick, so the height animates without measuring. */
+.dis-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.dis.open .dis-body { grid-template-rows: 1fr; }
+.dis-inner { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 0 12px; }
+/* Spacers inside the clipped box: room for focus rings at the top, breathing room at the end. */
+.dis-inner::before { content: ''; height: 0; margin-bottom: -8px; }
+.dis-inner::after { content: ''; height: 2px; }
+.dis-inner p { margin: 0; font-size: 13px; color: var(--dim); line-height: 1.5; }
+.dis-inner .dis-note { font-size: 12px; opacity: 0.85; }
+.dis-inner .row { gap: 8px; }
+.row.nowrap { flex-wrap: nowrap; }
+.code-input { min-width: 0; }
+.field { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; }
+.dis-inner > .field + input { margin-top: -6px; }
+.sub { margin: 4px 0 0; color: var(--ink); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* Solo chambers: a compact grid with solved, open and locked states. */
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.tile {
+  position: relative; min-height: 50px; padding: 8px 10px 7px;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+  font: inherit; color: var(--ink); text-align: left; cursor: pointer;
+  background: rgba(255, 255, 255, 0.05); border: 1.5px solid transparent; border-radius: 10px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+}
+.tile-num { font: 800 15px ui-monospace, Menlo, monospace; letter-spacing: 0.04em; }
+.tile-name { max-width: 100%; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-mark { position: absolute; top: 8px; right: 8px; width: 14px; height: 14px; }
+.tile.done .tile-mark { color: var(--mint); }
+.tile:hover:not(:disabled):not(.on) { background: rgba(255, 255, 255, 0.1); }
+.tile:active:not(:disabled) { transform: scale(0.97); }
+.tile.on { background: rgba(70, 255, 168, 0.13); border-color: var(--mint); }
+.tile.on .tile-name { color: #c4ffe3; }
+.tile:disabled { cursor: default; background: rgba(255, 255, 255, 0.02); color: var(--dim); }
+.tile:disabled .tile-num, .tile:disabled .tile-name { opacity: 0.5; }
+.tile:disabled .tile-mark { opacity: 0.7; }
+
+/* The list settles in once, a few rows at a time. */
+@media (prefers-reduced-motion: no-preference) {
+  #menu:not(.hidden) .menu-head, #menu:not(.hidden) .menu-play, #menu:not(.hidden) .menu-list > * { animation: menu-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  #menu .menu-play { animation-delay: 0.04s !important; }
+  #menu .menu-list > :nth-child(1) { animation-delay: 0.08s; }
+  #menu .menu-list > :nth-child(2) { animation-delay: 0.11s; }
+  #menu .menu-list > :nth-child(3) { animation-delay: 0.14s; }
+  #menu .menu-list > :nth-child(4) { animation-delay: 0.17s; }
+  #menu .menu-list > :nth-child(n+5) { animation-delay: 0.2s; }
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .dis, .dis-body, .dis-chev, .dis-btn, .tile { transition: none; }
+}
+
+/* Phones held upright: the panel takes the width, below the mute button. */
+@media (max-width: 560px) {
+  #menu { align-items: stretch; padding: max(58px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); background: rgba(3, 5, 11, 0.35); }
+  .menu-panel { width: 100%; gap: 18px; padding: 22px 12px 10px; margin-block: auto; }
+  .logo { font-size: 46px; }
+  .tagline { font-size: 13px; }
+}
+/* Phones held sideways and other short screens: logo and Play on the left, the list on the right. */
+@media (max-height: 540px) and (min-width: 561px) {
+  #menu {
+    justify-content: center; align-items: stretch;
+    padding: max(12px, env(safe-area-inset-top)) max(60px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: rgba(3, 5, 11, 0.35);
+  }
+  .menu-panel {
+    width: 760px; display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 18px; row-gap: 16px; padding: 18px 14px 12px 18px;
+  }
+  .menu-head { grid-area: 1 / 1; padding: 0; }
+  .menu-play { grid-area: 2 / 1; padding: 0; align-self: start; }
+  .menu-list { grid-area: 1 / 2 / 3 / 3; margin: 0; padding: 0; }
+  .logo { font-size: 40px; }
+  .tagline { font-size: 13px; margin-top: 8px; }
+  .dis-btn { min-height: 44px; padding-block: 8px; }
+  .quiet .dis-btn, .dis-link.quiet { min-height: 40px; }
+  .menu-gap { height: 6px; }
+}
+/* Finger-sized chips on touch screens. */
+body.touch .chip { min-height: 40px; padding: 9px 14px; }

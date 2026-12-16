@@ -129,10 +129,16 @@ export class SoloGame extends Game {
 
 // ---------- menu card, progress and end screens ----------
 // `app` is the handful of things main.js already has: its state object, the Input, the
-// screen helpers and the player's name.
-export function initSolo({ state, input, show, endScreen, toMenu, myName }) {
+// screen helpers and the player's name. `onSelect` hears which chamber is picked (the menu
+// paints that chamber's backdrop behind itself).
+const CHECK = '<svg class="tile-mark" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOCK = '<svg class="tile-mark" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="7" rx="1.5" fill="currentColor"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+// '04 · BLIND SHOT' -> ['04', 'BLIND SHOT']
+export const splitName = (name) => { const m = /^(\d+) · (.*)$/.exec(name); return m ? [m[1], m[2]] : ['', name]; };
+
+export function initSolo({ state, input, show, endScreen, toMenu, myName, onSelect = () => {} }) {
   const $ = (s) => document.querySelector(s);
-  const chipsEl = $('#solo-chips');
+  const gridEl = $('#solo-grid');
   const last = SOLO_LEVELS.length - 1;
   const load = () => { try { return parseProgress(localStorage.getItem(SOLO_KEY)); } catch { return new Set(); } };
   const save = (done) => { try { localStorage.setItem(SOLO_KEY, formatProgress(done)); } catch { /* This session only. */ } };
@@ -140,19 +146,29 @@ export function initSolo({ state, input, show, endScreen, toMenu, myName }) {
   let selected = firstOpen(done);
 
   function paint() {
-    chipsEl.innerHTML = '';
-    SOLO_LEVELS.forEach((lv, i) => {
+    const focused = gridEl.contains(document.activeElement) ? [...gridEl.children].indexOf(document.activeElement) : -1;
+    gridEl.replaceChildren(...SOLO_LEVELS.map((lv, i) => {
       const open = isUnlocked(done, i), solved = done.has(lv.id);
+      const [num, title] = splitName(lv.name);
       const b = document.createElement('button');
-      b.className = 'chip' + (selected === i ? ' on' : '') + (solved ? ' done' : '') + (open ? '' : ' locked');
+      b.className = 'tile' + (selected === i ? ' on' : '') + (solved ? ' done' : '');
       b.disabled = !open;
-      b.textContent = lv.name;
+      b.innerHTML = `<span class="tile-num"></span><span class="tile-name"></span>${solved ? CHECK : open ? '' : LOCK}`;
+      b.children[0].textContent = num;
+      b.children[1].textContent = title;
+      b.title = lv.name;
       b.setAttribute('aria-pressed', String(selected === i));
       b.setAttribute('aria-label', `${lv.name}${solved ? ', solved' : open ? '' : ', locked'}`);
       b.onclick = () => { selected = i; sfx('ui'); paint(); };
-      chipsEl.appendChild(b);
-    });
-    $('#solo-count').textContent = `${done.size} / ${SOLO_LEVELS.length} solved`;
+      return b;
+    }));
+    if (focused >= 0) gridEl.children[focused]?.focus();
+    $('#solo-count').textContent = `${done.size} of ${SOLO_LEVELS.length} solved`;
+    // "Continue" when the pick is where the player left off, "Play" otherwise.
+    $('#play-verb').textContent = done.size && selected === firstOpen(done) && done.size < SOLO_LEVELS.length ? 'Continue' : 'Play';
+    $('#play-chamber').textContent = `Solo chamber ${SOLO_LEVELS[selected].name}`;
+    $('#play-solo').setAttribute('aria-label', `${$('#play-verb').textContent} solo chamber ${SOLO_LEVELS[selected].name}`);
+    onSelect(SOLO_LEVELS[selected]);
   }
 
   function start(index) {
