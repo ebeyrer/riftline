@@ -7,38 +7,27 @@ import { Input } from './input.js';
 import { TouchPad } from './touch.js';
 import { Net, makeCode, cleanCode } from './net.js';
 import { unlockAudio, toggleMute, isMuted, sfx } from './audio.js';
+import { storedLook, saveLook, stepLook, IDLE_TRACKER } from './look.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#game');
 const look = $('#look');
-const lookKey = 'riftline.look';
-try {
-  if (localStorage.getItem(lookKey) === 'clean') look.value = 'clean';
-} catch { /* Storage may be disabled. */ }
+const storage = () => localStorage;
+look.value = storedLook(storage);
 const renderer = new Renderer(canvas, look.value);
-let sampleMs = 0, frames = 0, slowMs = 0;
+let lookState = { look: look.value, tracker: IDLE_TRACKER };
 look.addEventListener('keydown', e => e.stopPropagation());
 look.onchange = () => {
   renderer.setStyle(look.value);
-  sampleMs = frames = slowMs = 0;
-  try { localStorage.setItem(lookKey, look.value); } catch { /* Session only. */ }
+  lookState = { look: look.value, tracker: IDLE_TRACKER };
+  saveLook(storage, look.value);
 };
 
-// Average short windows so an occasional missed refresh doesn't mask sustained load.
 function checkFrameTime(ms) {
-  if (!renderer.paint) return;
-  if (document.hidden || ms > 500) {
-    sampleMs = frames = slowMs = 0;
-    return;
-  }
-  sampleMs += ms;
-  frames++;
-  if (sampleMs < 500) return;
-  slowMs = sampleMs / frames > 20 ? slowMs + sampleMs : 0;
-  sampleMs = frames = 0;
-  if (slowMs >= 2000) {
-    look.value = 'clean';
-    renderer.setStyle('clean');
+  lookState = stepLook(lookState, ms, document.hidden);
+  if (lookState.look !== look.value) {
+    look.value = lookState.look;
+    renderer.setStyle(lookState.look);
   }
 }
 const input = new Input(canvas, renderer);
